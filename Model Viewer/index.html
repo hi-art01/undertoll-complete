@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Viewer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 28 9.5v13L16 29 4 22.500V9.500z' fill='%23ff6a3d'/%3E%3Cpath d='M16 16 28 9.500v13L16 29z' fill='%23b8401b'/%3E%3Cpath d='M16 16 4 9.500 16 3l12 6.500z' fill='%23ffb394'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15L20 12z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2.500 20.500 6 17 9.500M20 6H8a5 5 0 0 0-5 5v1M7 21.500 3.500 18 7 14.500M4 18h12a5 5 0 0 0 5-5v-1"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7.500h4.500L9 5h6l1.500 2.500H21V19H3z"/><circle cx="12" cy="13" r="3.500"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path d="M9 9.200a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500v.5"/></symbol>
+  <symbol id="i-panels" viewBox="0 0 24 24"><path d="M3.500 5h17v14h-17zM8.500 5v14M15.500 5v14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5.500 5.500"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+</svg>
+
+<aside id="library" aria-label="Models">
+  <header>
+    <h1>Model Viewer</h1>
+    <button class="close" data-close="library" aria-label="Close the model list"><svg><use href="#i-close"/></svg></button>
+    <div class="row">
+      <button class="solid" id="open">Open files</button>
+      <button class="soft" id="folder">Open a folder</button>
+    </div>
+    <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search" aria-label="Search models" autocomplete="off" spellcheck="false"></label>
+  </header>
+  <div id="list"></div>
+</aside>
+
+<main id="stage" data-tone="light">
+  <canvas id="view" tabindex="0" aria-label="3D view. Drag to turn, scroll to zoom, right-drag to move."></canvas>
+  <div id="title" hidden><h2></h2><p></p></div>
+  <div id="tools">
+    <button data-do="library" class="narrow">Models</button>
+    <button data-do="inspector" class="narrow">Look</button>
+    <button data-do="fit" title="Fit the model in view (F)" aria-label="Fit the model in view"><svg><use href="#i-fit"/></svg></button>
+    <button popovertarget="shots" title="Save a picture" aria-label="Save a picture"><svg><use href="#i-camera"/></svg></button>
+    <button data-do="panels" class="wide" title="Hide or show the side panels (H)" aria-label="Hide or show the side panels"><svg><use href="#i-panels"/></svg></button>
+    <button data-do="full" title="Full screen" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
+    <button popovertarget="help" title="Controls (?)" aria-label="Controls"><svg><use href="#i-help"/></svg></button>
+  </div>
+  <div id="shots" popover><button data-shot="scene">With the backdrop</button><button data-shot="clear">Transparent, for icons</button></div>
+  <div id="help" popover>
+    <h3>Mouse</h3>
+    <dl><dt>Drag</dt><dd>Turn around the model</dd><dt>Scroll</dt><dd>Zoom to the pointer</dd><dt>Right-drag</dt><dd>Move sideways</dd><dt>Double-click</dt><dd>Look closer at that spot</dd></dl>
+    <h3>Keys</h3>
+    <dl><dt>Space</dt><dd>Play or pause</dd><dt>, .</dt><dd>One frame back or forward</dd><dt>← →</dt><dd>Previous or next model</dd><dt>1 – 5</dt><dd>View modes</dd><dt>F</dt><dd>Fit in view</dd><dt>R</dt><dd>Turntable</dd><dt>P</dt><dd>1.8 m person for scale</dd><dt>H</dt><dd>Hide the panels</dd><dt>/</dt><dd>Search</dd></dl>
+  </div>
+  <div id="load" hidden><div class="bar"><i></i></div><p></p></div>
+  <div id="note" role="status" hidden><p></p><button aria-label="Dismiss"><svg><use href="#i-close"/></svg></button></div>
+  <div id="empty" hidden><h2>Open a 3D model</h2><p></p><div class="row"><button class="solid" data-do="open">Open files</button><button class="soft" data-do="folder">Open a folder</button></div></div>
+  <div id="player" hidden>
+    <div id="clips" role="group" aria-label="Animations"></div>
+    <div class="transport">
+      <button id="play" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+      <input id="time" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position in the animation">
+      <output id="clock">0.00 / 0.00 s</output>
+      <button id="loop" aria-pressed="true" aria-label="Loop" title="Loop"><svg><use href="#i-loop"/></svg></button>
+      <select id="speed" aria-label="Speed"><option value="0.1">0.1×</option><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    </div>
+  </div>
+  <div id="drop" hidden><p>Drop to open</p></div>
+</main>
+
+<aside id="inspector" aria-label="Look and details">
+  <button class="close" data-close="inspector" aria-label="Close this panel"><svg><use href="#i-close"/></svg></button>
+  <section><h3>View</h3><div id="modes" class="stack" role="group" aria-label="View mode"></div></section>
+  <section><h3>Light</h3><div id="lights" class="swatches" role="group" aria-label="Lighting"></div>
+    <label class="slide">Direction<input id="angle" type="range" min="-180" max="180" step="1" value="0"><output>0°</output></label>
+    <label class="slide">Brightness<input id="expo" type="range" min="-2" max="2" step="0.05" value="0"><output>0</output></label></section>
+  <section><h3>Camera</h3><div class="quad" id="angles"><button data-view="0,4">Front</button><button data-view="90,4">Side</button><button data-view="180,4">Back</button><button data-view="0,88">Top</button></div></section>
+  <section><h3>Show</h3><div class="checks">
+    <label><input type="checkbox" data-show="floor" checked>Floor and shadow</label>
+    <label><input type="checkbox" data-show="person">1.8 m person for scale</label>
+    <label id="bonesRow"><input type="checkbox" data-show="bones">Skeleton</label>
+    <label><input type="checkbox" data-show="spin">Turntable</label>
+    <label id="stillRow" hidden><input type="checkbox" data-show="still" checked>Walk on the spot</label></div></section>
+  <section id="details" hidden><h3>Details</h3><dl id="facts"></dl><p id="notes" hidden></p>
+    <div class="row"><button class="soft" id="addClips" title="For example a Mixamo file made for the same skeleton">Add animations from a file</button><button class="soft" id="upright" title="Tips the model 90° at a time">Tip upright</button></div></section>
+  <section id="texBox" hidden><h3>Textures</h3><div id="textures"></div></section>
+</aside>
+
+<dialog id="texture"><figure><canvas></canvas><figcaption></figcaption></figure><button aria-label="Close"><svg><use href="#i-close"/></svg></button></dialog>
+<input id="pick" type="file" multiple hidden><input id="pickDir" type="file" webkitdirectory hidden><input id="pickClips" type="file" accept=".fbx,.glb,.gltf,.dae" hidden>
+<script src="app.js"></script>
+</body>
+</html>

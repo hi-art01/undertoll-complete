@@ -1,0 +1,13 @@
+{
+  "name": "model-viewer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2022 --loader:.glb=binary --define:import.meta.url=document.baseURI --outfile=app.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

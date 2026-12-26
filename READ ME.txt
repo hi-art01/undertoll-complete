@@ -1,0 +1,132 @@
+UNDERTOLL: THE GAME, THE MODEL VIEWER AND EVERY MODEL
+
+
+START HERE
+
+  Play Undertoll       opens the game in your browser
+  Open Model Viewer    opens every model in this folder in your browser
+  Models               the model files themselves, to use anywhere you like
+
+Double-click either of the first two. A small black window opens with it: keep
+that open while you play or look around, and close it when you are finished.
+
+Both need Node.js, which is already on the computer this was made on. On another
+computer, install it free from nodejs.org first. Nothing else is needed, and
+neither one uses the internet.
+
+You can move this whole folder anywhere, or copy it to a USB stick. Keep the
+"Game" and "Model Viewer" folders next to the two start files.
+
+
+THE GAME
+
+You walk a drowned pilgrim road through five lands, each guarded by at least one
+boss. Foes and bosses pay you Tolls. Rest at a Lantern to heal, refill your
+flask and spend Tolls on levels, or on tempering a weapon with Tide Shards.
+Resting also brings the ordinary foes back. If you fall, your Tolls lie where
+you fell; reach them before you fall again and they are yours.
+
+The road leads to the Forecourt, where the Oracle trades and three gates stand
+open in any order. Put out all three fires and the last gate sinks. After the
+ending you can begin again, stronger, against stronger foes.
+
+  W A S D, mouse   walk, look            Q            fix your eyes on a foe
+  Left click       light attack          R            drink from the flask
+  Right click      heavy, hold to charge F            weapon skill
+  Space            roll, hold to run     C            parry
+  Shift            guard                 V            kick
+  E                use, open, talk       G            throw a Fire Urn
+  X                swap weapon           Tab, Escape  gear and settings
+
+A gamepad works too. Keys, sound and picture quality are in Settings. If you
+have met a boss before, press B at its fog door to call a companion.
+
+Journeys are kept in the browser you played in, not in this folder, so use the
+same browser each time.
+
+If a laptop feels slow, plug it in. On battery saver, Edge holds games to
+30 frames a second.
+
+
+PLAYING WITH OTHERS
+
+  1  Choose "Play together", then "Open a room".
+  2  If Windows asks, allow Node.js on private networks.
+  3  Send your friends the address on the screen. They open it in their own
+     browser, on the same Wi-Fi or network. They install nothing.
+  4  Choose the story together, or Boss mode. Up to six can be in a room.
+
+In the story everyone earns their own Tolls and finds, and a fallen friend can
+be raised with one sip of your flask. The host can also give a friend the seat
+of the bosses, so the group meets a real player behind each fog door.
+
+BOSS MODE is one fight: one of you is the boss, the rest are knights. Pick any
+of ten bosses, the arena and how cruel it is, and let the game fill empty
+places with companions. It works alone too, on either side. As the boss, your
+moves and their keys are listed on the right of the screen.
+
+
+THE MODELS
+
+These are copies. The game keeps its own, so you can change, move or delete
+anything in "Models" without breaking it.
+
+  Undertoll                   13  the bosses, foes, weapons and scenery made
+                                  for this game, at full quality. The three
+                                  characters, the chest, the lantern and the
+                                  gate are animated.
+  Blackthorn                   6  the Blackthorn set
+  Hearthvale                  50  the Hearthvale set
+  Knights, Orcs and Witches    9  the single characters
+  Animated Knight             11  the knight, nine animations, and the original
+                                  T-pose with its full-size pictures
+  Animated Witch               5  four animations, and the original T-pose
+                                  with its full-size pictures
+  Game Versions               66  the versions the game itself uses
+
+GAME VERSIONS are lighter and ready to drop into a game: sizes are in metres
+and up is +Y. They used to exist only inside the game.
+
+  Characters          21  with a skeleton inside. Four also hold animations:
+                          Pilgrim Knight, Lure Pilgrim, Hermit Mimic and Bell
+                          Warden. The game moves the others itself while you
+                          play, so their files have a skeleton but no
+                          animations.
+  Weapons and Shields 15  the origin is at the grip, so they sit in a hand
+  Scenery Pieces      30  walls, rocks, gravestones, wrecks and so on
+
+Some copies have tidier names than the originals:
+
+  iceElf                         Ice Elf
+  undeadknight                   Undead Knight
+  purpleWhichStaff               Purple Witch with Staff
+  purpluewhitchcasting           Purple Witch Casting
+  orcAxe, orcBow, orcSword       Orc with Axe, with Bow, with Sword
+  the knight and witch fbx       "Knight - Walk", "Witch - Dying" and so on
+
+
+THE MODEL VIEWER
+
+Every model in "Models" is listed on the left. Anything you save in there shows
+up by itself after a few seconds. To look at a file from somewhere else, drag it
+onto the page or press "Open files". Files that come in several pieces (gltf
+with bin, obj with mtl and pictures) need to be dropped together.
+
+It opens glb, gltf, fbx, obj, stl, ply, dae and 3mf.
+
+  Drag             turn around the model
+  Scroll           zoom to the pointer
+  Right-drag       move sideways
+  Double-click     look closer at that spot
+  Space            play or pause
+  , and .          one frame back or forward
+  Left and right   previous or next model
+  1 to 5           textured, clay, wireframe, colour only, normals
+  F                fit in view
+  P                show a 1.8 m person for scale
+
+"Add animations from a file" plays an animation from another file on the
+character you have open, as long as both use the same skeleton. The Animated
+Knight files work this way.
+
+The camera button saves a picture, with the backdrop or see-through for icons.
