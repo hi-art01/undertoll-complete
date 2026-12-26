@@ -55,6 +55,47 @@ export function at(C, t, out) {
   for (const q of QS) { const l = Math.hypot(out[q], out[q + 1], out[q + 2], out[q + 3]) || 1; out[q] /= l; out[q + 1] /= l; out[q + 2] /= l; out[q + 3] /= l } return out
 }
 
+// ---- weight. Keys say where a body should be; this says how something heavy gets there
+const LEAD = [['hp', .030], ['hq', .040], ['sq', .026], ['cq', .012], ['nq', .034], ['dq', .040], ['sp', -.034], ['sr', -.030], ['wq', -.010], ['eR', .01]], SPRING = { hp: [30, .62], hq: [30, .60], sq: [25, .56], cq: [22, .52], nq: [17, .62], dq: [15, .60], wp: [1, .56], wq: [.92, .50], sp: [15, .52], sr: [14, .50] }
+const offs = new Float32Array(N); for (const [k, s] of LEAD) offs.fill(s, O[k], O[k] + CH.find(c => c[0] === k)[1]); const times = [...new Set(offs)]
+const lookup = (K, t) => { if (!K) return 0; if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const u = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]); return lerp(K[i - 1][1], K[i][1], u * u * (3 - 2 * u) * .6 + u * .4) } return K[K.length - 1][1] }
+/** resample a keyed move so that hips lead and hands follow, everything heavy swings past and settles, and feet stay where they are put. stiff: both hands work together (a drawn bow), so leave them exactly on their keys
+ *  w: how quickly the weapon answers (a sabre 30, an anchor 16) · go, turn: how the move carries the body · step: plant the feet · airs: [[from, to]] off the ground */
+export function flesh(C, o = {}) {
+  const HZ = 80, n = Math.max(3, Math.ceil(C.len * HZ) + 1), dt = C.len / (n - 1), D = new Float32Array(n * N), tmp = buf(), beat = clamp(o.beat || 1, .7, 1.7)
+  for (let i = 0; i < n; i++) { const t = i * dt, e = clamp(t / .10) * clamp((C.len - t) / .22) * beat; if (o.stiff) { at(C, t, tmp); D.set(tmp, i * N); continue } for (const s of times) { at(C, clamp(t + s * e, 0, C.len), tmp); for (let c = 0; c < N; c++) if (offs[c] === s) D[i * N + c] = tmp[c] } }
+  // springs that keep up with steady motion but overrun when it stops
+  const W = (o.w || 26) / Math.sqrt(beat); if (!o.stiff) for (const [k, z] of CH) { const sp = SPRING[k]; if (!sp) continue; const w = sp[0] < 2 ? W * sp[0] : Math.min(sp[0], W * 1.25) / Math.sqrt(beat), r = sp[1], S = 3, h = dt / S; for (let c = O[k]; c < O[k] + z; c++) { let y = D[c], q = 0, x0 = D[c]; for (let i = 1; i < n; i++) { const x1 = D[i * N + c], xv = (x1 - x0) / dt; for (let s = 1; s <= S; s++) { const x = x0 + (x1 - x0) * s / S; q += (w * w * (x - y) + 2 * r * w * (xv - q)) * h; y += q * h } x0 = x1; const u = clamp((C.len - i * dt) / .16); D[i * N + c] = x1 + (y - x1) * u } } }
+  for (let i = 0; i < n; i++) for (const q of QS) { const a = i * N + q, l = Math.hypot(D[a], D[a + 1], D[a + 2], D[a + 3]) || 1; D[a] /= l; D[a + 1] /= l; D[a + 2] /= l; D[a + 3] /= l }
+  let ft = null, falls = null; if (o.step) { ft = new Float32Array(n * 6); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { ft[i * 6 + j] = D[i * N + O.fL + j]; ft[i * 6 + 3 + j] = D[i * N + O.fR + j] } falls = plant(D, n, dt, o, beat) }
+  return { D, n, dt, len: C.len, ft, falls }
+}
+/** walk the feet through a move: each stays put on the ground until the body has left it behind, then takes a proper step */
+function plant(D, n, dt, o, beat) {
+  const go = i => lookup(o.go, i * dt), yaw = i => lookup(o.turn, i * dt) / 57.29578, want = (i, f) => { const k = Math.min(n - 1, i), a = k * N + O[f], y = yaw(k), c = Math.cos(y), s = Math.sin(y), x = D[a], z = D[a + 2]; return [x * c + z * s, go(k) + z * c - x * s] }, up = (i, f) => D[Math.min(n - 1, i) * N + O[f] + 1]
+  const F = ['fL', 'fR'].map((f, j) => ({ f, q: O['fq' + (j ? 'R' : 'L')], t: O['t' + (j ? 'R' : 'L')], W: want(0, f), Y: 0, sw: null })), g0 = HERO.ankle, reach = HERO.leg * .985, ahead = Math.round(.09 * beat / dt), air = i => o.airs?.some(a => i * dt > a[0] && i * dt < a[1]); const out = [], falls = []
+  for (let i = 0; i < n; i++) {
+    const y = yaw(i), c = Math.cos(y), s = Math.sin(y), g = go(i), row = []
+    F.forEach((q, j) => {
+      const w = want(i, q.f), h = up(i, q.f), other = F[1 - j]; let lift = 0, extra = 0
+      if (air(i) || h > g0 + .20) { q.W = w; q.sw = null; q.free = 1 } else {
+        if (q.free) { q.W = w; q.free = 0 }
+        if (!q.sw) { const nx = want(i + ahead, q.f), far = Math.hypot(nx[0] - q.W[0], nx[1] - q.W[1]), a2 = want(i + 2, q.f), v2 = Math.hypot(a2[0] - w[0], a2[1] - w[1]) / (2 * dt), th = v2 > .6 ? .26 : .07; if (far > th && (!other.sw || other.sw.u > .55 && far > .45)) q.sw = { from: q.W.slice(), i0: i, len: Math.max(3, Math.round(clamp(.10 + far * .06, .11, .19) * beat / dt)), far, u: 0 } }
+        if (q.sw) { const S = q.sw, u = S.u = clamp((i - S.i0) / S.len), to = want(S.i0 + S.len, q.f), k = u * u * (3 - 2 * u); q.W = [lerp(S.from[0], to[0], k), lerp(S.from[1], to[1], k)]; lift = Math.sin(Math.PI * u) * clamp(.03 + S.far * .10, .04, .13); extra = Math.sin(Math.PI * Math.min(1, u * 1.15)) * 26 * (1 - u); if (u >= 1) { if (S.far > .3) falls.push(i * dt); q.sw = null } }
+      }
+      // back into the body's own space, no further than a leg can reach
+      const dx = q.W[0], dz = q.W[1] - g; let x = dx * c - dz * s, z = dx * s + dz * c; const a = i * N, hx = D[a + O.hp] + (j ? -1 : 1) * HERO.thighX, hz = D[a + O.hp + 2], hy = HERO.hipsY - .06 + D[a + O.hp + 1] - g0 - lift, lim = Math.sqrt(Math.max(.01, reach * reach - hy * hy)), rx0 = x - hx, rz0 = z - hz, l = Math.hypot(rx0, rz0)
+      if (l > lim && !q.free) { const k = lim / l; x = hx + rx0 * k; z = hz + rz0 * k; q.W = [x * c + z * s, g + z * c - x * s]; if (q.sw) q.sw.from = q.sw.from } if (!q.sw && !q.free && z < hz - .34) extra = Math.max(extra, clamp((hz - .34 - z) / .26) * 34); row.push([x, z, lift, extra])
+    }); out.push(row)
+  }
+  for (let i = 0; i < n; i++) { const e = clamp(i * dt / .06) * clamp((n - 1 - i) * dt / .10); F.forEach((q, j) => { const [x, z, lift, ex] = out[i][j], a = i * N + O[q.f]; D[a] = lerp(D[a], x, e); D[a + 2] = lerp(D[a + 2], z, e); const has = clamp((D[a + 1] - g0) / .08), p = ex * (1 - has) * e; D[a + 1] = Math.max(D[a + 1], g0 + lift * e + Math.sin(p / 57.3) * .13); if (p > .5) { const b = i * N + q.q, r = mul([D[b], D[b + 1], D[b + 2], D[b + 3]], rx(p)); for (let k = 0; k < 4; k++) D[b + k] = r[k]; D[i * N + q.t] = Math.max(D[i * N + q.t], p * .8) } }) }
+  return falls
+}
+/** read a resampled move */
+export function read(F, t, out) { const x = clamp(t / F.dt, 0, F.n - 1), i = Math.min(F.n - 2, Math.floor(x)), u = x - i, a = i * N, b = a + N, D = F.D; for (let c = 0; c < N; c++) out[c] = D[a + c] + (D[b + c] - D[a + c]) * u; for (const q of QS) { const l = Math.hypot(out[q], out[q + 1], out[q + 2], out[q + 3]) || 1; out[q] /= l; out[q + 1] /= l; out[q + 2] /= l; out[q + 3] /= l } return out }
+/** when something stops the body from travelling, the steps shrink with it */
+export function shuffle(F, t, k, out) { if (!F.ft || k >= .99) return; const i = Math.round(clamp(t / F.dt, 0, F.n - 1)) * 6; for (let j = 0; j < 3; j++) { out[O.fL + j] = lerp(F.ft[i + j], out[O.fL + j], k); out[O.fR + j] = lerp(F.ft[i + 3 + j], out[O.fR + j], k) } }
+
 // ---- captured walking and running, read off the hero and turned into poses anyone can wear
 export function readClip(h, clip, n = 32) {
   const I = h.I, by = h.by, k = I.kLeg, out = [], A = (b) => mul(h.A[by.get(b)], I.b[b] || ID)

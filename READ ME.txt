@@ -38,6 +38,13 @@ ending you can begin again, stronger, against stronger foes.
   E                use, open, talk       G            throw a Fire Urn
   X                swap weapon           Tab, Escape  gear and settings
 
+With your eyes fixed on a foe, flick the mouse to pick another one, or push it
+gently to look past the one you have. With no foe near, Q turns the view to
+where you are facing.
+
+Every boss fights in three stages. The marks on its health bar show where it
+changes, and it learns new attacks each time.
+
 A gamepad works too. Keys, sound and picture quality are in Settings. If you
 have met a boss before, press B at its fog door to call a companion.
 
@@ -59,6 +66,11 @@ PLAYING WITH OTHERS
 In the story everyone earns their own Tolls and finds, and a fallen friend can
 be raised with one sip of your flask. The host can also give a friend the seat
 of the bosses, so the group meets a real player behind each fog door.
+
+ON THE INTERNET. The game can also run as a website, on a host such as Render.
+Connect the GitHub copy of this folder there as a Node web service, with
+"npm install && npm run build" as the build command and "npm start" as the start
+command. "Open a room" then gives you a link that works for friends anywhere.
 
 BOSS MODE is one fight: one of you is the boss, the rest are knights. Pick any
 of ten bosses, the arena and how cruel it is, and let the game fill empty

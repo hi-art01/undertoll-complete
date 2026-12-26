@@ -1,6 +1,7 @@
 // Serves the game and passes messages between players. It needs nothing but Node.
 //   node server.mjs [--port 8160] [--no-open] [--lan]
 // Only this computer can reach it until you press "Host" in the game; then computers on your own network can too.
+// On a web host such as Render (it sets RENDER and PORT) it is a public site instead: one fixed port, open to everyone.
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,9 +10,9 @@ import crypto from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-const HERE = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url))), arg = (n, or) => { const i = process.argv.indexOf('--' + n); return i < 0 ? or : process.argv[i + 1] ?? true }, FIRST = Number(arg('port', 8160))
+const HERE = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url))), arg = (n, or) => { const i = process.argv.indexOf('--' + n); return i < 0 ? or : process.argv[i + 1] ?? true }, HOSTED = !!process.env.RENDER, FIRST = Number(HOSTED ? process.env.PORT || 10000 : arg('port', 8160))
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', pak: 'application/octet-stream', nav: 'application/octet-stream' }
-const CSP = "default-src 'self'; img-src 'self' blob: data:; connect-src 'self' ws: blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+const CSP = "default-src 'self'; img-src 'self' blob: data:; connect-src 'self' ws: wss: blob: data:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
 const local = a => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1'
 // real network cards only; the ones virtual machines add are of no use to a friend
 const addresses = () => { const all = Object.entries(os.networkInterfaces()).flatMap(([n, l]) => l.filter(i => i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')).map(i => ({ a: i.address, v: /vEthernet|VMware|VMnet|VirtualBox|Hyper-V|WSL|Docker/i.test(n) }))), real = all.filter(i => !i.v); return (real.length ? real : all).map(i => i.a) }
@@ -23,6 +24,7 @@ async function handle(req, res) {
     res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('content-security-policy', CSP); const url = new URL(req.url, 'http://x'), p = decodeURIComponent(url.pathname)
     if (!known(req.headers.host)) return fail(403, 'Forbidden')
     if (p === '/api/ping') { res.setHeader('content-type', 'application/json'); return res.end('{"game":"undertoll"}') }
+    if (HOSTED && p === '/api/open') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ at: [req.headers.host] })) }
     if (p === '/api/open') { if (req.method !== 'POST' || req.headers['x-undertoll'] !== '1' || !local(req.socket.remoteAddress)) return fail(403, 'Only the computer running the game can open it to others.'); await widen(); res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ port, at: addresses().map(a => `${a}:${port}`) })) }
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405, 'Not allowed')
     const rel = p === '/' ? 'index.html' : p.slice(1); if (!/^(index\.html|game\.js|style\.css|icon\.svg|assets\/[\w/.-]+\.(pak|nav|webp))$/.test(rel)) return fail(404, 'Not found')
@@ -32,7 +34,9 @@ async function handle(req, res) {
   } catch { if (!res.headersSent) fail(400, 'Bad request'); else res.destroy() }
 }
 // Pages from other websites must not be able to talk to this server through your browser.
-const known = h => { if (!h) return false; const [n, q] = h.split(':'); return Number(q || 80) === port && (n === 'localhost' || n === '127.0.0.1' || addresses().includes(n)) }
+const known = h => { if (!h) return false; if (HOSTED) return true; const [n, q] = h.split(':'); return Number(q || 80) === port && (n === 'localhost' || n === '127.0.0.1' || addresses().includes(n)) }
+
+const ours = (from, host) => { if (!HOSTED) return /^http:\/\/(localhost|127\.0\.0\.1|\d+\.\d+\.\d+\.\d+)(:\d+)?$/.test(from); try { return new URL(from).host === host.toLowerCase() } catch { return false } }
 
 // ---- rooms
 const rooms = new Map(), LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', newCode = () => { let c; do c = Array.from({ length: 4 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join(''); while (rooms.has(c)); return c }
@@ -52,7 +56,7 @@ function arrive(c) {
 }
 // ---- a small WebSocket, straight from the standard
 function upgrade(req, sock) {
-  const key = req.headers['sec-websocket-key'], from = req.headers.origin; if (new URL(req.url, 'http://x').pathname !== '/room' || !key || !known(req.headers.host) || !from || !/^http:\/\/(localhost|127\.0\.0\.1|\d+\.\d+\.\d+\.\d+)(:\d+)?$/.test(from)) { sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return }
+  const key = req.headers['sec-websocket-key'], from = req.headers.origin; if (new URL(req.url, 'http://x').pathname !== '/room' || !key || !known(req.headers.host) || !from || !ours(from, req.headers.host)) { sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return }
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64') + '\r\n\r\n'); sock.setNoDelay(true); sock.setTimeout(0)
   let buf = Buffer.alloc(0), parts = [], seen = Date.now(), open = true; const MAX = 1 << 19
   const frame = (op, d) => { if (!open || sock.destroyed) return; const n = d.length, h = n < 126 ? Buffer.from([0x80 | op, n]) : n < 65536 ? Buffer.from([0x80 | op, 126, n >> 8, n & 255]) : (() => { const b = Buffer.alloc(10); b[0] = 0x80 | op; b[1] = 127; b.writeBigUInt64BE(BigInt(n), 2); return b })(); if (sock.writableLength > 4e6) { sock.destroy(); return } sock.write(Buffer.concat([h, d])) }
@@ -71,10 +75,17 @@ const make = () => { const s = http.createServer(handle); s.on('upgrade', upgrad
 async function widen() { if (wide) return; wide = []; for (const a of addresses()) { const s = make(); try { await listen(s, port, a); wide.push(s) } catch { } } if (!wide.length) { wide = null; throw new Error('no network') } console.log('\nOpen to your network. Friends can go to:'); for (const a of addresses()) console.log(`   http://${a}:${port}`); console.log('If Windows asks, allow Node.js on private networks.\n') }
 const show = u => { if (process.argv.includes('--no-open')) return; if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '""', u], { windowsHide: true, detached: true, stdio: 'ignore' }).unref(); else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [u], { detached: true, stdio: 'ignore' }).unref() }
 
-const server = make(); for (let i = 0; ; i++) {
-  try { await listen(server, port, '127.0.0.1'); break } catch (e) {
-    if (e.code !== 'EADDRINUSE' || i > 12) throw e; const same = await fetch(`http://127.0.0.1:${port}/api/ping`, { signal: AbortSignal.timeout(700) }).then(r => r.json()).then(j => j.game === 'undertoll').catch(() => false)
-    if (same && !process.argv.includes('--no-open')) { console.log('Undertoll is already running. Opening it.'); show(`http://localhost:${port}/`); setTimeout(() => process.exit(0), 800); await new Promise(() => { }) } port++
+const server = make()
+if (HOSTED) {
+  // the models are kept in Git LFS; without it a copy of the project holds only short text notes in their place
+  if (fs.readFileSync(path.join(HERE, 'assets/world/fir.pak')).subarray(0, 40).toString().startsWith('version https://git-lfs')) { console.error('The models were not downloaded: Game/assets holds Git LFS pointers instead of files. Check the Git LFS allowance of the GitHub account, then deploy again.'); process.exit(1) }
+  await listen(server, port, '0.0.0.0'); console.log(`Undertoll is running on port ${port}`)
+} else {
+  for (let i = 0; ; i++) {
+    try { await listen(server, port, '127.0.0.1'); break } catch (e) {
+      if (e.code !== 'EADDRINUSE' || i > 12) throw e; const same = await fetch(`http://127.0.0.1:${port}/api/ping`, { signal: AbortSignal.timeout(700) }).then(r => r.json()).then(j => j.game === 'undertoll').catch(() => false)
+      if (same && !process.argv.includes('--no-open')) { console.log('Undertoll is already running. Opening it.'); show(`http://localhost:${port}/`); setTimeout(() => process.exit(0), 800); await new Promise(() => { }) } port++
+    }
   }
+  console.log(`Undertoll is running at http://localhost:${port}\nKeep this window open while you play. Close it to stop.`); if (process.argv.includes('--lan')) await widen().catch(() => { }); show(`http://localhost:${port}/`)
 }
-console.log(`Undertoll is running at http://localhost:${port}\nKeep this window open while you play. Close it to stop.`); if (process.argv.includes('--lan')) await widen().catch(() => { }); show(`http://localhost:${port}/`)

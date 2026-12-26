@@ -1,0 +1,13 @@
+{
+  "name": "undertoll",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild Game/src/main.js --bundle --minify --format=iife --target=es2022 --legal-comments=eof --outfile=Game/game.js",
+    "start": "node Game/server.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

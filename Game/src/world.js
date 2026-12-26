@@ -2,7 +2,7 @@
 import * as T from 'three'
 import { v, clamp, lerp, angle, TAU } from './vec.js'
 import { G, stone, groundMat, waterMat, dress, LAYER } from './look.js'
-import { pak, got, model } from './body.js'
+import { pak, got, model, Human } from './body.js'
 import { Solid, Patch, NO } from './solid.js'
 import { CAST } from './cast.js'
 
@@ -14,14 +14,14 @@ export const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1 + 5, y * 2.1) * .
 // what stops you, per piece: ['r', radius] or ['b', half width, half depth]; low ones do not hide you
 const HARD = {
   walla: ['b', 3.25, .5], wallb: ['b', 3.1, .5], wallc: ['b', 2, .5, 1.5], pillar: ['r', .72], fallen: ['b', .55, 1.6, 1], pier: ['r', 1.1], rocka: ['r', 1.45, 1.2], rockb: ['r', 1.15], rockc: ['r', 3.1], grava: ['b', .42, .15, 1.1], gravb: ['r', .28, 1.3], gravc: ['b', .6, 1.1, .5], altar: ['b', 1.2, .6, 1.1], mast: ['r', .25], palis: ['b', 2.1, .2], totem: ['r', .3], dtree: ['r', .35], tent: ['r', 2.1], coffin: ['b', .5, 1, .6], post: ['r', .1], bell: ['r', 1.9],
-  archgate: ['two', 2.45, .55], barrel: ['r', .42, 1.1], brazier: ['r', .5], campfire: ['r', .55, .4], column: ['r', .95], cottage: ['b', 3.2, 2.8], crate: ['b', .52, .52, 1], crystals: ['r', .8], dawnknight: ['r', .6], epitaph: ['b', .55, .4, 1.6], finial: ['r', .9], fir: ['r', .3], gallows: ['r', .35], lancet: ['b', 3.6, .4], mage: ['r', .55], oak: ['r', .35], outcrop: ['r', .9, 1.2], rampart: ['b', 3, .75], ranger: ['r', .55], reliquary: ['r', 1.6], rib: ['r', .6], saint: ['r', .75], skull: 0, throne: ['b', 1.5, .9], tower: ['r', 2.3], well: ['r', 1.2], windmill: ['r', 2.7], seachest: ['b', .5, .3, .5], lantern: ['r', .35], banner: 0, whichstaff: ['r', .4], whichcast: ['r', .5], stalac: 0, wyrm: 0,
+  archgate: ['two', 2.45, .55], barrel: ['r', .42, 1.1], brazier: ['r', .5], campfire: ['r', .55, .4], column: ['r', .95], cottage: ['b', 3.2, 2.8], crate: ['b', .52, .52, 1], crystals: ['r', .8], frost: ['r', .8], tollglass: ['r', .8], dawnknight: ['r', .6], epitaph: ['b', .55, .4, 1.6], finial: ['r', .9], fir: ['r', .3], goldoak: ['r', .35], gallows: ['r', .35], lancet: ['b', 3.6, .4], mage: ['r', .55], oak: ['r', .35], outcrop: ['r', .9, 1.2], rampart: ['b', 3, .75], ranger: ['r', .55], reliquary: ['r', 1.6], rib: ['r', .6], saint: ['r', .75], skull: 0, throne: ['b', 1.5, .9], tower: ['r', 2.3], well: ['r', 1.2], windmill: ['r', 2.7], seachest: ['b', .5, .3, .5], lantern: ['r', .35], banner: 0, whichstaff: ['r', .4], whichcast: ['r', .5], stalac: 0, wyrm: 0,
 }
 const LAYERS = { stone: 2, rock: 3, wood: 5 }
 
 export class World {
-  constructor(E, fx, au) { this.E = E; this.fx = fx; this.au = au; this.root = new T.Group(); this.solid = new Solid() }
+  constructor(E, fx, au) { this.E = E; this.fx = fx; this.au = au; this.root = new T.Group(); this.solid = new Solid(); this.lamps = []; this.anim = []; this.flames = []; this.uses = []; this.foes = []; this.bosses = []; this.lanterns = {} }
   /** names of every model a place needs */
-  static needs(L) { const s = new Set(['world/kit', 'world/lantern', 'world/flask', ...(L.arena ? [] : ['world/archgate'])]); for (const n of L.uses || []) s.add('world/' + n); for (const p of L.patches || []) s.add('maps/' + p.map); for (const k of L.cast || []) for (const n of CAST[k]?.load || ['who/' + k]) s.add(n); return [...s] }
+  static needs(L) { const s = new Set(['world/kit', 'world/lantern', 'world/flask', ...(L.arena ? [] : ['world/archgate'])]); for (const n of L.uses || []) s.add('world/' + n); for (const p of L.patches || []) { s.add('maps/' + p.map); for (const [k] of p.grove || []) s.add('world/' + k) } for (const n of L.load || []) s.add(n); for (const k of L.cast || []) for (const n of CAST[k]?.load || ['who/' + k]) s.add(n); return [...s] }
   async load(L, step = () => { }) {
     this.L = L; const need = World.needs(L); let k = 0; await Promise.all([...need.map(n => pak(n).then(() => step(++k / (need.length + 2)))), ...(L.patches || []).map(async p => { p.data = await Patch.load(`assets/maps/${p.map}.nav`) })]); this.build(L); step(1); return this
   }
@@ -31,6 +31,7 @@ export class World {
     const S = this.solid; if (L.nodes) this.ground(L); S.water = L.water ?? NO
     for (const p of L.patches || []) { const m = model('maps/' + p.map, 'prop'); m.root.position.set(p.x || 0, p.y || 0, p.z || 0); m.root.rotation.y = p.yaw || 0; root.add(m.root); S.patches.push(p.P = new Patch(p.data, p)) }
     E.mood(L.mood); E.reach = L.reach || 26; G.snow.value = L.snow || 0; G.wind.value.set(...(L.wind || [1, .3, .6])); this.fx.air(L.air); L.build?.(this, S)
+    for (const p of L.patches || []) { for (const [k, x, z, yaw, s] of p.grove || []) this.put(k, p.x + x, p.z + z, yaw, { s, y: p.y, solid: false }); for (const [x, y, z, s, light = 0] of p.fires || []) this.fire(p.x + x, p.y + y, p.z + z, s, undefined, light) }
     if (L.scatter) for (const s of L.scatter) this.strew(s); if (L.grass) this.grass(L.grass); this.flush(); if (this.flames.length) this.fm = this.fx.flames(this.flames)
     if (L.water !== undefined) { const t = this.hmap, w = new T.Mesh(new T.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), waterMat({ map: t, box: t ? this.hbox : undefined, level: L.water, ...(L.sea || {}) })); w.position.y = L.water; w.receiveShadow = true; w.renderOrder = 2; root.add(w); this.sea = w }
   }
@@ -58,15 +59,23 @@ export class World {
   /** place a Sculta-made piece or a packed prop */
   put(name, x, z, yaw = 0, o = {}) {
     // 'rib' is the dragon bone; the kit has a stone arch by the same name, asked for as 'vault'
-    const kit = got('world/kit'), i = name === 'rib' ? -1 : kit.meshes.findIndex(m => m.name === (name === 'vault' ? 'rib' : name)), s = o.s || 1, y = o.y ?? this.y(x, z) + (o.up || 0), M = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(o.rx || 0, yaw, o.rz || 0, 'YXZ')), Array.isArray(s) ? new T.Vector3(...s) : new T.Vector3(s, s, s)); const key = i >= 0 ? 'k:' + name : 'p:' + name, cell = Math.floor(x / 42) + ',' + Math.floor(z / 42); let I = this.inst.get(key + cell); if (!I) this.inst.set(key + cell, I = { key, name, i, l: [] }); I.l.push(M)
+    const kit = got('world/kit'), i = name === 'rib' ? -1 : kit.meshes.findIndex(m => m.name === (name === 'vault' ? 'rib' : name)), s = o.s || 1, y = o.y ?? this.foot(name, x, z, Array.isArray(s) ? 1 : s) + (o.up || 0), M = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(o.rx || 0, yaw, o.rz || 0, 'YXZ')), Array.isArray(s) ? new T.Vector3(...s) : new T.Vector3(s, s, s)); const key = i >= 0 ? 'k:' + name : 'p:' + name, cell = Math.floor(x / 42) + ',' + Math.floor(z / 42); let I = this.inst.get(key + cell); if (!I) this.inst.set(key + cell, I = { key, name, i, l: [] }); I.l.push(M)
     if (o.solid !== false) this.wall(name, x, z, yaw, Array.isArray(s) ? Math.max(s[0], s[2]) : s, y); return y
   }
+  /** wide pieces stand on the lowest ground under them, so no edge hangs in the air */
+  foot(name, x, z, s) { const r = { tower: 2.2, rampart: 2.4, rib: .5, crystals: .7, frost: .7, tollglass: .7 }[name]; let y = this.y(x, z); if (r) for (let i = 0; i < 8; i++) { const q = this.y(x + Math.sin(i * TAU / 8) * r * s, z + Math.cos(i * TAU / 8) * r * s); if (q !== NO && q > y - 6) y = Math.min(y, q) } return y }
   wall(name, x, z, yaw, s, y) { const h = HARD[name]; if (!h) return; const S = this.solid; if (h[0] === 'r') S.round(x, z, h[1] * s, y - 6, h[2] ? y + h[2] * s : 99, { low: !!h[2] && h[2] * s < 1.4 }); else if (h[0] === 'b') S.box(x, z, h[1] * s, h[2] * s, yaw, y - 6, h[3] ? y + h[3] * s : 99, { low: !!h[3] && h[3] * s < 1.4 }); else for (const e of [-1, 1]) S.round(x + Math.cos(yaw) * h[1] * s * e, z - Math.sin(yaw) * h[1] * s * e, h[2] * s, y - 6, 99) }
   flush() {
     for (const { name, i, l } of this.inst.values()) { const add = (g, m) => { const q = new T.InstancedMesh(g, m, l.length); l.forEach((M, k) => q.setMatrixAt(k, M)); q.castShadow = q.receiveShadow = true; q.computeBoundingSphere(); this.root.add(q) }; if (i >= 0) { const K = got('world/kit'); add(K.geos[i], this.mat(K.meshes[i].kind)) } else { const p = got('world/' + name); if (!p) { console.warn('missing prop', name); continue } const s = model('world/' + name, 'prop'); s.meshes.forEach((m, k) => add(p.geos[k], m.material)) } } this.inst.clear()
   }
   /** a model of its own, for things that move or vanish */
   thing(name, x, z, yaw = 0, o = {}) { const m = model('world/' + name, 'prop', !!o.own), y = o.y ?? this.y(x, z); m.root.position.set(x, y, z); m.root.rotation.y = yaw; if (o.s) m.root.scale.setScalar(o.s); this.root.add(m.root); if (o.solid !== false) this.wall(name, x, z, yaw, o.s || 1, y); return m }
+  /** someone who stopped here long ago: a figure held in one pose and turned to stone, on a plinth */
+  statue(who, x, z, yaw, o = {}) {
+    const y = this.y(x, z), h = o.up ?? .42, B = new Human(who, { blade: [.1, .9], hasShield: !!o.gear?.L, ...o }), at = { p: [x, y + h, z], yaw, mv: [0, 0], guard: o.guard, dyaw: 0 }; for (let i = 0; i < 6; i++) B.update(at, .25)
+    B.root.traverse(m => { if (!m.isMesh) return; const s = m.material; m.material = dress(new T.MeshStandardMaterial({ color: o.c || '#a9a69c', metalness: 0, roughness: .92, normalMap: s.normalMap, aoMap: s.aoMap }), 'prop', { grim: 1, pal: 1 }); m.castShadow = m.receiveShadow = true }); this.root.add(B.root)
+    const p = new T.Mesh(new T.CylinderGeometry(.72, .86, h + .5, 9).translate(0, (h - .5) / 2, 0), this.mat('stone')); p.position.set(x, y, z); p.rotation.y = yaw; p.castShadow = p.receiveShadow = true; this.root.add(p); this.solid.round(x, z, .8, y - 6, 99); return B
+  }
   thingKit(name, x, z, o = {}) { const K = got('world/kit'), i = K.meshes.findIndex(m => m.name === name), m = new T.Mesh(K.geos[i], this.mat(K.meshes[i].kind)); m.position.set(x, this.y(x, z) + (o.up || 0), z); m.rotation.y = o.yaw || 0; m.scale.setScalar(o.s || 1); m.castShadow = true; this.root.add(m); return m }
   lamp(p, c = '#ffb060', i = 26, r = 11, fl = .25) { const l = this.E.lamp({ p, c, i, r, fl }); this.lamps.push(l); return l }
   fire(x, y, z, s = 1, c = '#ff8a30', i = 26) { this.flames.push({ p: [x, y, z], s, c }); if (i) this.lamp([x, y + s * .7, z], c === '#ff8a30' ? '#ffa050' : c, i, 6 + s * 6) }

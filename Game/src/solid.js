@@ -50,10 +50,12 @@ export class Solid {
     for (let i = 1; i <= n; i++) {
       const t = i / n, x = a[0] + d[0] * t, y = a[1] + d[1] * t, z = a[2] + d[2] * t; if (t >= best) break
       let blocked = false; for (const p of this.patches) { const h = p.at(x, z); if (h === undefined) continue; if (y < (h === NO ? -99 : h) + pad) blocked = true; const w = p.wallAt(x, z); if (w !== NO && y < w + pad) blocked = true } if (!blocked) { const l = this.land(x, z); if (l !== NO && y < l + pad && !this.inPatch(x, z)) blocked = true }
-      if (blocked) { best = Math.min(best, (i - 1) / n); break }
+      if (blocked) { let lo = (i - 1) / n, hi = t; for (let k = 0; k < 4; k++) { const m = (lo + hi) / 2; if (this.sunk(a[0] + d[0] * m, a[1] + d[1] * m, a[2] + d[2] * m, pad)) hi = m; else lo = m } best = Math.min(best, lo); break }
       for (const o of this.near(x, z)) { if (seen.has(o) || !o.on || (see && o.low)) continue; seen.add(o); const h = o.r !== undefined ? circ(a, d, o, pad) : obb(a, d, o, pad); if (h < best) { const y2 = a[1] + d[1] * h; if (y2 > o.y0 - pad && y2 < o.y1 + pad) best = h } }
     } return Math.max(0, best)
   }
+  /** is this point under the ground, or in a wall of it? */
+  sunk(x, y, z, pad) { for (const p of this.patches) { const h = p.at(x, z); if (h === undefined) continue; if (y < (h === NO ? -99 : h) + pad) return true; const w = p.wallAt(x, z); if (w !== NO && y < w + pad) return true } const l = this.land(x, z); return l !== NO && y < l + pad && !this.inPatch(x, z) }
   inPatch(x, z) { for (const p of this.patches) if (p.at(x, z) !== undefined) return true; return false }
 }
 const circ = (a, d, o, pad) => { const x = a[0] - o.x, z = a[2] - o.z, r = o.r + pad, A = d[0] * d[0] + d[2] * d[2], B = x * d[0] + z * d[2], C = x * x + z * z - r * r; if (C < 0) return 1; if (A < 1e-9) return 1; const D = B * B - A * C; if (D < 0) return 1; const t = (-B - Math.sqrt(D)) / A; return t >= 0 && t <= 1 ? t : 1 }

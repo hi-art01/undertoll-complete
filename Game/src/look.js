@@ -19,19 +19,36 @@ export const FOG_UNIFORMS = { uTime: G.time, uFogA: G.fogA, uFogB: G.fogB, uFogP
 export const FOG_GLSL = FOG
 const VERT_WP = '#include <project_vertex>\n vWp = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz + cameraPosition;'
 
+/** surface detail for flat-coloured models: grain, pitting, scratches and weave chosen from the colour under it, or scales for dragons */
+const DETAIL = scales => /* glsl */`
+  float dn(vec3 p, vec3 w) { return texture2D(uNoise, p.zy).r * w.x + texture2D(uNoise, p.xz).r * w.y + texture2D(uNoise, p.xy).r * w.z; }
+  ${scales ? `vec2 scl(vec2 u) { float r = floor(u.y); u.x += .5 * mod(r, 2.); vec2 f = vec2(fract(u.x) - .5, fract(u.y)); float d = length(vec2(f.x * 1.1, f.y - .12)); return vec2(1. - smoothstep(.32, .60, d) * .8 - f.y * .35, fract(sin(dot(floor(vec2(u.x, r)), vec2(12.9, 78.2))) * 437.5)); }
+  vec2 dscl(vec3 p, vec3 w) { return scl(vec2(p.z, -p.y)) * w.x + scl(vec2(p.x, p.z)) * w.y + scl(vec2(p.x, -p.y)) * w.z; }` : ''}
+  float dHgt, dRgh, dWd = 0.; vec3 dCol;
+  void detail(vec3 c, float met) {
+    vec3 w = pow(abs(normalize(vOn)), vec3(4.)); w /= w.x + w.y + w.z; float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), sat = (hi - lo) / max(hi, .001);
+    float big = dn(vOp * .31 + .13, w), mid = dn(vOp * 1.05 + (big - .5) * vec3(.24, -.16, .2), w), fine = dn(vOp * 4.3 + .4, w), m = smoothstep(.3, .65, met);
+    float wood = (1. - m) * smoothstep(.22, .40, sat) * step(c.b * 1.10, c.g) * step(c.g * 1.08, c.r) * smoothstep(.75, .6, hi), g = dn(vOp * vec3(2.6, .24, 2.6) + mid * .05, w), gr = 1. - abs(2. * fract(g * 5.) - 1.), pit = smoothstep(.40, .22, mid) * smoothstep(.62, .40, big), scr = smoothstep(.60, .74, dn(vOp * vec3(.7, 6., .7) + fine * .04, w));
+    dWd = wood; dHgt = mix(mid * .7 + fine * .35 - pit * .45, g * .5 + gr * .32 + fine * .12, wood); dHgt = mix(dHgt, mid * .30 + fine * .10 - scr * .12, m);
+    dCol = vec3(mix((.58 + .62 * big) * (.70 + .50 * mid) * (1. - .28 * pit), (.62 + .5 * big) * (.62 + .62 * gr * g * 1.6), wood)); dCol = mix(dCol, vec3(.72 + .5 * big) * (1. - .16 * scr), m); dCol *= mix(vec3(1.06, 1., .92), vec3(.94, 1., 1.07), big);
+    dRgh = mix((mid - .5) * .35 + pit * .12, (big - .5) * .75 + scr * .22, m);
+    ${scales ? `vec2 s = dscl(vOp * 7.5 + (mid - .5) * .25, w); dHgt = s.x * 1.5 + fine * .25; dCol = vec3((.55 + .55 * big) * (.45 + .62 * s.x) * (.82 + .36 * s.y)); dRgh = -.18 * s.x + (mid - .5) * .3;` : ''}
+  }
+`
 /** wrap a standard material with the shared look. kind: 'who' (characters), 'prop', 'plain' */
 export function dress(mat, kind = 'prop', extra = {}) {
   const U = { ...FOG_UNIFORMS, uNoise: G.noise, uDis: { value: 0 }, uDisCol: { value: new T.Color('#46ffe0') }, uFlash: { value: new T.Color(0, 0, 0) }, uRimK: { value: kind === 'who' ? 1 : 0 }, uFill: G.fill, uAura: { value: new T.Color(0, 0, 0) }, uGrimK: { value: extra.grim ?? (kind === 'prop' ? 1 : 0) }, uGhost: { value: new T.Vector4(0, 0, 0, 0) } }
   mat.userData.U = U; mat.fog = false
+  const pal = extra.pal || 0, leaf = extra.leaf || 0
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U)
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vOp;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vOp = position;').replace('#include <project_vertex>', VERT_WP)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vOp;' + (pal ? ' varying vec3 vOn;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n vOp = position;' + (pal ? ' vOn = normal;' : '')).replace('#include <project_vertex>', VERT_WP)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FOG}\nuniform sampler2D uNoise; uniform float uDis, uRimK, uGrimK; uniform vec3 uDisCol, uFlash, uFill, uAura; uniform vec4 uGhost;
       float nz(vec3 p) { return texture2D(uNoise, p.xz).r * .4 + texture2D(uNoise, p.xy + .37).r * .3 + texture2D(uNoise, p.zy + .71).r * .3; }
-      varying vec3 vOp;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      varying vec3 vOp;${pal ? ' varying vec3 vOn; vec3 pCol;' + DETAIL(pal > 1) : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>${pal ? '\n pCol = diffuseColor.rgb;' : ''}
         float dsN = 0.; if (uDis > 0.) { dsN = nz(vOp * .55) + .12 * vOp.y - .1; if (dsN < uDis * 1.25 - .12) discard; }
-        float gk = uGrimK * uGrim, gUp = 0.; if (gk > 0.) { vec3 gn = normalize(cross(dFdx(vWp), dFdy(vWp))); gUp = smoothstep(.45, .95, gn.y); float a = nz(vWp * .11), b = nz(vWp * .47), l = dot(diffuseColor.rgb, vec3(.3, .55, .15));
+        float gk = uGrimK * uGrim, gUp = 0.; if (gk > 0.) { vec3 gn = normalize(cross(dFdx(vWp), dFdy(vWp))); gUp = smoothstep(.45, .95, gn.y); float a = nz(vWp * .11), b = nz(vWp * .47 + (a - .5) * vec3(1.3, .7, -1.1)), l = dot(diffuseColor.rgb, vec3(.3, .55, .15));
           vec3 q = mix(vec3(l), diffuseColor.rgb, 1. - .5 * gk) * mix(vec3(1.), uTint, .55 * gk); q *= mix(1., (.42 + .75 * a) * (.62 + .6 * b), gk);
           q = mix(q, vec3(.055, .075, .045) * (.5 + b), gk * gUp * smoothstep(.42, .62, a) * .85); q = mix(q, vec3(.62, .69, .78) * (.7 + .4 * b), uSnow * smoothstep(.35, .8, gUp) * smoothstep(.25, .45, b + a * .4)); diffuseColor.rgb = q; }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, roughnessFactor * mix(.95, .38, gUp), uWet * step(.01, uGrimK)); roughnessFactor = clamp(roughnessFactor, .08, 1.);`)
@@ -40,9 +57,13 @@ export function dress(mat, kind = 'prop', extra = {}) {
         outgoingLight += uFlash * (.18 + .9 * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 1.5)); if (uDis > 0.) outgoingLight += uDisCol * 6. * smoothstep(.10, 0., dsN - uDis * 1.25 + .12);
         if (uGhost.w > 0.) { float f2 = pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 1.6); outgoingLight = mix(outgoingLight, uGhost.rgb * (.12 + 1.7 * f2) + outgoingLight * .25, uGhost.w); }
         #include <opaque_fragment>\n gl_FragColor.rgb = fogged(gl_FragColor.rgb, vWp);`)
+    if (pal) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { detail(pCol, metalnessFactor); float far = 1. - smoothstep(14., 48., length(vViewPosition)); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(.35, .5, .15)) * vec3(1.10, 1., .84), dWd * .45); diffuseColor.rgb *= mix(vec3(.9), dCol, .35 + .65 * far) * 1.12; roughnessFactor = clamp(roughnessFactor + dRgh, .1, 1.); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gd = sign(dt) * (dFdx(dHgt) * r1 + dFdy(dHgt) * r2) * ${pal > 1 ? '.030' : '.022'} * far; normal = normalize(abs(dt) * normal - gd); }`)
+    // leaves keep the soft shading of the whole crown on both sides, and move with the wind
+    if (leaf) { s.uniforms.uWind = G.wind; s.vertexShader = s.vertexShader.replace('varying vec3 vOp;', 'varying vec3 vOp; uniform float uTime; uniform vec3 uWind;').replace(' vOp = position;', ' vOp = position;\n { vec3 at = vec3(0.);\n#ifdef USE_INSTANCING\n at = instanceMatrix[3].xyz;\n#endif\n float h = max(position.y, 0.) * .2, r = length(position.xz), ph = at.x * .31 + at.z * .23; transformed.xz += uWind.xz * h * h * (.05 + .07 * sin(uTime * 1.1 + ph)); transformed.y += r * .035 * sin(uTime * 2.3 + ph + position.x * 1.7 + position.z * 1.3) * length(uWind.xz); }'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;') }
     extra.patch?.(s)
   }
-  mat.customProgramCacheKey = () => 'dress:' + kind + (extra.key || ''); return mat
+  mat.customProgramCacheKey = () => 'dress:' + kind + (extra.key || '') + (pal ? 'pal' + pal : '') + (leaf ? 'leaf' : ''); return mat
 }
 
 export const LAYER = { sand: 0, cobble: 1, wall: 2, rock: 3, soil: 4, plank: 5, flag: 6, snow: 7 }
@@ -57,8 +78,11 @@ export async function loadTiles(r) {
 }
 export function makeNoise() {
   // small grey noise shared by weathering, dissolves and smoke
-  const N = 256, d = new Uint8Array(N * N), v = (x, y, n, s) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, h = (a, b) => { const q = Math.sin(((a % n + n) % n) * 127.1 + ((b % n + n) % n) * 311.7 + s) * 43758.5453; return q - Math.floor(q) }, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g); return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, a = .5, n = 4; for (let o = 0; o < 6; o++) { s += a * v(x / N * n, y / N * n, n, o * 17); a *= .5; n *= 2 } d[y * N + x] = Math.min(255, Math.max(0, (s - .5) * 1.6 + .5) * 255) }
+  const N = 256, d = new Uint8Array(N * N), F = new Float32Array(N * N); let m = 0, q = 0
+  // slopes, not heights, at the grid points: rounder shapes that do not line up in rows
+  const v = (x, y, n, s) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, h = (a, b) => { const q = Math.sin((((i + a) % n + n) % n) * 127.1 + (((j + b) % n + n) % n) * 311.7 + s) * 43758.5453, r = (q - Math.floor(q)) * Math.PI * 2; return Math.cos(r) * (f - a) + Math.sin(r) * (g - b) }, a = f * f * f * (f * (f * 6 - 15) + 10), b = g * g * g * (g * (g * 6 - 15) + 10); return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, a = .5, n = 4; for (let o = 0; o < 6; o++) { s += a * v(x / N * n, y / N * n, n, o * 17); a *= .5; n *= 2 } F[y * N + x] = s; m += s; q += s * s }
+  m /= N * N; const sd = Math.sqrt(q / N / N - m * m); for (let i = 0; i < N * N; i++) d[i] = Math.min(1, Math.max(0, (F[i] - m) / sd * 0.202 + 0.513)) * 255
   const t = new T.DataTexture(d, N, N, T.RedFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; G.noise.value = t
 }
 
@@ -89,10 +113,10 @@ export function groundMat(layers, o = {}) {
       Object.assign(s.uniforms, U)
       s.vertexShader = s.vertexShader.replace('varying vec3 vOp;', 'varying vec3 vOp; varying vec3 vWn; attribute vec4 blend; varying vec4 vBl;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vWn = normal; vBl = blend;')
       s.fragmentShader = s.fragmentShader.replace('varying vec3 vOp;', `varying vec3 vOp; varying vec3 vWn; varying vec4 vBl; uniform highp sampler2DArray uTiles, uTilesN; uniform vec4 uLs; uniform vec3 uTintG; uniform float uSc, uSteep, uPuddle, uWater; vec4 tA; vec3 tN; float tR;
-        void gnd() { vec3 n = normalize(vWn); float st = smoothstep(.80, .62, n.y); vec2 u = vWp.xz * uSc; u += (vec2(nz(vWp * .05), nz(vWp.zyx * .05)) - .5) * .25; vec4 w = vBl; vec4 a = vec4(0.); vec3 nn = vec3(0.); float sum = 0., best = 0.; vec4 A[4]; vec4 B[4]; float H[4];
+        void gnd() { vec3 n = normalize(vWn), fc = normalize(cross(dFdx(vWp), dFdy(vWp))); fc *= sign(fc.y + 1e-5); float up = min(n.y, mix(n.y, fc.y, .9)); float st = smoothstep(.80, .60, up + (nz(vWp * .29) - .5) * .42 + (nz(vWp * 1.1) - .5) * .16); vec2 u = vWp.xz * uSc; u += (vec2(nz(vWp * .05), nz(vWp.zyx * .05)) - .5) * .25; vec4 w = vBl; vec4 a = vec4(0.); vec3 nn = vec3(0.); float sum = 0., best = 0.; vec4 A[4]; vec4 B[4]; float H[4];
           for (int i = 0; i < 4; i++) { H[i] = 0.; if (w[i] < .01) continue; vec2 q = u * (i == 1 ? 1.1 : 1.); A[i] = texture(uTiles, vec3(q, uLs[i])); B[i] = texture(uTilesN, vec3(q, uLs[i])); H[i] = w[i] * (.35 + B[i].z); best = max(best, H[i]); }
           for (int i = 0; i < 4; i++) { if (w[i] < .01) continue; float k = max(0., H[i] - best + .16); a += vec4(A[i].rgb * A[i].rgb, A[i].a) * k; nn += vec3(B[i].xy * 2. - 1., B[i].z) * k; sum += k; } a /= sum; nn /= sum; float ho = nn.z; vec3 N = normalize(n + vec3(nn.x, 0., nn.y) * .9);
-          if (st > .01) { vec3 bw = abs(n); bw = pow(bw, vec3(4.)); float s2 = bw.x + bw.z; vec3 p = vWp * .22; vec4 rx = texture(uTiles, vec3(p.zy, uSteep)), rz = texture(uTiles, vec3(p.xy, uSteep)), nx = texture(uTilesN, vec3(p.zy, uSteep)), nz2 = texture(uTilesN, vec3(p.xy, uSteep)); vec4 rc = (rx * bw.x + rz * bw.z) / s2; vec3 rn = (vec3(0., nx.y * 2. - 1., nx.x * 2. - 1.) * bw.x + vec3(nz2.x * 2. - 1., nz2.y * 2. - 1., 0.) * bw.z) / s2;
+          if (st > .01) { vec3 bw = abs(mix(n, fc, .7)) + .001; bw = pow(bw, vec3(4.)); float s2 = bw.x + bw.z; vec3 p = vWp * .22; vec4 rx = texture(uTiles, vec3(p.zy, uSteep)), rz = texture(uTiles, vec3(p.xy, uSteep)), nx = texture(uTilesN, vec3(p.zy, uSteep)), nz2 = texture(uTilesN, vec3(p.xy, uSteep)); vec4 rc = (rx * bw.x + rz * bw.z) / s2; vec3 rn = (vec3(0., nx.y * 2. - 1., nx.x * 2. - 1.) * bw.x + vec3(nz2.x * 2. - 1., nz2.y * 2. - 1., 0.) * bw.z) / s2;
             vec3 pb = p.zyx * .23 + .37; vec4 bx = texture(uTiles, vec3(pb.xy, uSteep)), bz = texture(uTiles, vec3(pb.zy, uSteep)), mx = texture(uTilesN, vec3(pb.xy, uSteep)), mz = texture(uTilesN, vec3(pb.zy, uSteep)); float hb = (mx.z * bw.x + mz.z * bw.z) / s2, k = smoothstep(.35, .65, nz(vWp * .031)); vec4 bc = (bx * bw.x + bz * bw.z) / s2; rc = mix(rc, bc, .30 + .45 * k); rc.rgb *= .55 + .75 * hb; rn = rn * mix(1., .45, k) + (vec3(0., mx.y * 2. - 1., mx.x * 2. - 1.) * bw.x + vec3(mz.x * 2. - 1., mz.y * 2. - 1., 0.) * bw.z) / s2 * 1.2; rn = normalize(n + rn); a = mix(a, vec4(rc.rgb * rc.rgb, rc.a), st); N = normalize(mix(N, rn, st)); }
           float big = nz(vWp * .021); a.rgb *= uTintG * (.62 + .76 * big); float pd = uPuddle * smoothstep(.56, .66, nz(vWp * .043 + 3.) + (.5 - ho) * .12) * smoothstep(.93, .985, n.y); float wt = smoothstep(uWater + 1.1, uWater + .1, vWp.y); pd = max(pd, wt * .55); a.rgb *= 1. - .55 * pd; tR = mix(a.a * mix(1., .8, uWet), .10, pd); tN = normalize(mix(N, n, pd * .92)); tA = a; }`)
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = vec3(1.);').replace('#include <map_fragment>', '').replace('#include <roughnessmap_fragment>', 'gnd(); diffuseColor.rgb *= tA.rgb * vColor.rgb; float roughnessFactor = clamp(tR, .06, 1.);')

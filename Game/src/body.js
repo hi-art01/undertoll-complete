@@ -14,7 +14,7 @@ export const pak = n => { if (!paks.has(n)) paks.set(n, readPak(`assets/${n}.pak
 export const got = n => geo.get(n)
 const shared = new Map()
 export function mats(p, kind, own) {
-  const mk = () => p.mats.map(({ m }) => { const x = dress(new T.MeshStandardMaterial(m), kind, { grim: kind === 'prop' ? 1 : 0 }); x.name = m.name; return x }); if (own) return mk(); const k = p.name + kind; if (!shared.has(k)) shared.set(k, mk()); return shared.get(k)
+  const mk = () => p.mats.map(({ m, d }) => { const x = dress(new T.MeshStandardMaterial(m), kind, { grim: kind === 'prop' ? 1 : 0, pal: d.palette ? /^(cinder|rime|wyrm)$/.test(p.name) ? 2 : 1 : 0, leaf: d.sway }); x.name = m.name; return x }); if (own) return mk(); const k = p.name + kind; if (!shared.has(k)) shared.set(k, mk()); return shared.get(k)
 }
 export function model(n, kind = 'prop', own = false) { const p = got(n); if (!p) throw new Error('not loaded: ' + n); const s = spawn(p, mats(p, kind, own)); s.mats = [...new Set(s.meshes.map(m => m.material))]; s.root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true } }); return s }
 
@@ -57,7 +57,21 @@ class Body {
   write(rootName) { const sk = this.sk, B = this.S.bones; for (let i = 0; i < sk.B.length; i++) { const q = sk.R[i], b = this.list[i]; b.quaternion.set(q[0], q[1], q[2], q[3]) } const r = sk.root; this.rb.position.set(r[0], r[1], r[2]) }
   link(sk, root) { this.sk = sk; this.list = sk.B.map(b => this.S.bones.get(b.name)); this.rb = this.S.bones.get(root) }
   world(name) { return this.to(this.sk.P[this.sk.by.get(name)]) }
-  dispose() { this.root.removeFromParent(); for (const m of this.S.mats) m.dispose(); this.S.skeleton?.dispose() }
+  /** a glowing print of this instant's pose, left standing in the world */
+  echo(c) {
+    const to = this.root.parent; if (!to || !this.root.visible) return null; this.prints ??= []; let e = this.prints.find(p => !p.g.parent), seen = []; this.root.updateMatrixWorld(true); this.root.traverseVisible(o => { if (o.isMesh) seen.push(o) })
+    if (!e || e.ms.length !== seen.length || e.ms.some((m, i) => m.geometry !== seen[i].geometry)) { if (!e) { if (this.prints.length > 6) return null; e = { g: new T.Group(), U: { uC: { value: new T.Color() }, uA: { value: 1 } } }; e.mat = printMat(e.U); this.prints.push(e) } e.g.clear(); e.sk?.dispose(); e.sk = null; e.ms = seen.map(o => { let m; if (o.isSkinnedMesh) { if (!e.sk) { e.sk = new T.Skeleton(o.skeleton.bones, o.skeleton.boneInverses); e.sk.update = () => { } } m = new T.SkinnedMesh(o.geometry, e.mat); m.bind(e.sk, o.bindMatrix) } else m = new T.Mesh(o.geometry, e.mat); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 14; e.g.add(m); return m }) }
+    if (e.sk) T.Skeleton.prototype.update.call(e.sk); seen.forEach((o, i) => { e.ms[i].matrixWorld.copy(o.matrixWorld); if (o.isSkinnedMesh) e.ms[i].bindMatrixInverse.copy(o.bindMatrixInverse) }); e.U.uC.value.set(c); e.U.uA.value = 1; to.add(e.g); return e
+  }
+  dispose() { for (const e of this.prints || []) { e.g.removeFromParent(); e.sk?.dispose(); e.mat.dispose() } this.root.removeFromParent(); for (const m of this.S.mats) m.dispose(); this.S.skeleton?.dispose() }
+}
+
+const printMat = U => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: U, vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvarying vec3 vN, vV; void main() {\n#include <beginnormal_vertex>\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\nvN = normalize(normalMatrix * objectNormal); vec4 q = modelViewMatrix * vec4(transformed, 1.); vV = -normalize(q.xyz); gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform vec3 uC; uniform float uA; varying vec3 vN, vV; void main() { float f = pow(1. - abs(dot(normalize(vN), vV)), 1.8); gl_FragColor = vec4(uC * (.05 + 1.1 * f) * uA, 1.); }' })
+
+const UP = new T.Vector3(0, 1, 0), FORE = new T.Vector3(0, 0, 1); let BS
+function bowstring() {
+  BS ??= { line: new T.CylinderGeometry(.0017, .0017, 1, 5), lm: new T.MeshStandardMaterial({ color: '#d8d0b4', roughness: .8 }), shaft: new T.CylinderGeometry(.0045, .0045, .80, 6).rotateX(Math.PI / 2).translate(0, 0, .40), sm: new T.MeshStandardMaterial({ color: '#8a6f48', roughness: .7 }), head: new T.ConeGeometry(.012, .06, 4).rotateX(Math.PI / 2).translate(0, 0, .82), hm: new T.MeshStandardMaterial({ color: '#b8c0c4', metalness: .9, roughness: .3 }), vane: new T.PlaneGeometry(.045, .11).translate(0, 0, 0).rotateX(Math.PI / 2).translate(0, 0, .08), vm: new T.MeshStandardMaterial({ color: '#c8d0b8', roughness: .9, side: T.DoubleSide }) }
+  const g = new T.Group(), a = new T.Mesh(BS.line, BS.lm), b = new T.Mesh(BS.line, BS.lm), arrow = new T.Group(), v1 = new T.Mesh(BS.vane, BS.vm), v2 = new T.Mesh(BS.vane, BS.vm); v2.rotation.z = Math.PI / 2; arrow.add(new T.Mesh(BS.shaft, BS.sm), new T.Mesh(BS.head, BS.hm), v1, v2); arrow.visible = false; g.add(a, b, arrow); g.traverse(m => { if (m.isMesh) m.castShadow = true }); return { g, a, b, arrow, hum: 0, t: 0, v: new T.Vector3() }
 }
 
 export class Human extends Body {
@@ -75,7 +89,14 @@ export class Human extends Body {
   arm(o) {
     Object.assign(this.o, o); const st = this.st = this.o.stance; this.ps = M.stance(st); this.spec.twd = this.o.twd ?? -.28; for (const it of Object.values(this.items)) it.root.removeFromParent(); this.items = {}
     for (const [H, n] of Object.entries(this.o.gear || {})) { if (!n) continue; const S = model('gear/' + n, 'who', true), hand = H === 'R' ? 'R' : 'L', g = this.info.grip[H === 'L' && this.o.stance !== 'shield' ? 'LW' : H] || this.info.grip[hand]; S.root.position.set(...v.sub(g.p, this.sk.H['hand' + hand])); S.root.quaternion.set(...g.q); this.S.bones.get('hand' + hand).add(S.root); this.items[H] = S; for (const m of S.mats) if (!this.U.includes(m.userData.U)) this.U.push(m.userData.U) }
-    this.spec.lm = st === 'shield' || this.o.hasShield ? 'L' : 'LW'
+    this.spec.lm = st === 'shield' || this.o.hasShield ? 'L' : 'LW'; this.str = null; if (this.o.gear?.L === 'longbow') { this.str = bowstring(); this.items.L.root.add(this.str.g) }
+  }
+  /** the string follows the fingers, then sings; an arrow lies on it while it is drawn */
+  bend(act, dt) {
+    const S = this.str, sk = this.sk, I = this.info, gr = I.grip.LW || I.grip.L, hi = sk.by.get('handL'), q = mul(sk.A[hi], gr.q), o = v.add(sk.P[hi], spin(sk.A[hi], v.sub(gr.p, sk.H.handL))), b = act?.m.bow, on = b && act.t > b[0] && act.t < b[1], rest = [0, 0, -.095]
+    let p = rest; if (on) { const n = spin(inv(q), v.sub(sk.G.R, o)); p = v.mix(rest, [n[0], n[1], Math.min(n[2], -.02)], clamp((act.t - b[0]) / .07)); S.hum = 1; S.t = 0 } else if (S.hum > .01) { S.t += dt; S.hum = Math.exp(-S.t * 11); p = [0, 0, rest[2] + .055 * S.hum * Math.sin(S.t * 95)] }
+    for (const [m, y] of [[S.a, .808], [S.b, -.808]]) { const d = v.sub(p, [0, y, rest[2]]), l = v.len(d); m.position.set(d[0] / 2, y + d[1] / 2, rest[2] + d[2] / 2); m.quaternion.setFromUnitVectors(UP, S.v.set(d[0] / l, d[1] / l, d[2] / l)); m.scale.set(1, l, 1) }
+    S.arrow.visible = !!on; if (on) { const d = v.norm(v.sub([.012, .055, .03], p)); S.arrow.position.set(...p); S.arrow.quaternion.setFromUnitVectors(FORE, S.v.set(...d)) }
   }
   flask(on, S) { if (on === !!this.fk) return; if (this.items.R) this.items.R.root.visible = !on; if (on && S) { const g = this.info.grip.R; S.root.position.set(...v.add(v.sub(g.p, this.sk.H.handR), spin(g.q, [0, -.1, 0]))); S.root.quaternion.set(...g.q); this.S.bones.get('handR').add(S.root); this.fk = S } else { this.fk?.root.removeFromParent(); this.fk = null } }
   cut(d = .12) { this.from.set(this.cur); this.fade = 0; this.fd = d; if (this.lastR) { this.fromR = this.lastR.map(q => q.slice()); this.fromRoot = this.lastRoot.slice() } }
@@ -85,7 +106,7 @@ export class Human extends Body {
     const o = this.cur; if (!this.legs) P.glidePose(st.st, { v: V, a: angle(0, this.sa || 0) }, this.t, o); else if (V > .06) P.gaitPose(Mo, st.st, st.run, { v: V, a: angle(0, this.sa || 0), u: this.u, run, lean: 4 + 9 * run, turn: this.tn || 0, wide: this.o.wide || 0 }, o); else o.set(st.st)
     this.tn = damp(this.tn || 0, clamp((a.dyaw || 0) * .35 * clamp(V / 3), -1, 1), 7, dt); P.breathe(o, this.t, this.o.calm ?? 1); if (this.o.manner) this.o.manner(o, this)
     this.gk = damp(this.gk, a.guard && st.guard ? 1 : 0, 16, dt); if (this.gk > .01 && st.guard) P.mix(o, st.guard, this.gk, o, P.UPPER)
-    let bake = null; if (act) { const m = act.m; if (m.bake) bake = m; else { P.at(m.C, act.t, this.act); const end = m.hold ? 1 : clamp((m.len - act.t) / (m.out || .16)); if (m.up && V > .2) P.mix(o, this.act, end, o, P.UPPER); else P.mix(o, this.act, end, o) } }
+    let bake = null; if (act) { const m = act.m; if (m.bake) bake = m; else { if (m.C.D) { const more = m.len - m.C.len, h = m.hang ?? 1.28, pt = more < .05 || act.t < h ? act.t : act.t > h + more ? act.t - more : h + .02 * Math.sin(act.t * 9); P.read(m.C, pt, this.act); if (act.went !== undefined && act.meant > .02) P.shuffle(m.C, act.t, clamp(act.went / act.meant), this.act) } else P.at(m.C, act.t, this.act); const end = m.hold ? 1 : clamp((m.len - act.t) / (m.out || .16)); if (m.up && V > .2) P.mix(o, this.act, end, o, P.UPPER); else P.mix(o, this.act, end, o) } }
     if (this.fade < 1) { this.fade = Math.min(1, this.fade + dt / (this.fd || .12)); const k = ease(this.fade); if (k < 1) P.mix(this.from, o, k, o) }
     const out = this.out; out.set(o); const f = this.fl; if (Math.abs(f[0]) + Math.abs(f[2]) > .2) { P.twist(out, 'cq', euler(f[0], 0, f[2])); P.twist(out, 'sq', euler(f[0] * .5, 0, f[2] * .5)); P.twist(out, 'nq', euler(-f[0] * .7, 0, -f[2] * .7)) }
     if (a.look !== undefined && !act?.m.nolook) { const y = clamp(angle(a.yaw, a.look), -1.1, 1.1) * 57.3; this.ly = damp(this.ly || 0, y, 8, dt); if (Math.abs(this.ly) > 1) { P.twist(out, 'nq', ry(this.ly * .35)); P.twist(out, 'dq', ry(this.ly * .4)) } }
@@ -93,7 +114,7 @@ export class Human extends Body {
     if (this.wings) { const fl = act?.m.fly ? 1 : 0; this.wf = damp(this.wf || 0, fl, 5, dt); const w = Math.sin(this.t * lerp(2.2, 7.5, this.wf)), A = lerp(9, 34, this.wf); for (const [S, g] of [['L', 1], ['R', -1]]) { sk.local('wing1' + S, mul(ry(g * (a.fold || 0) * 40), rz(g * (A * w + 6)))); sk.local('wing2' + S, rz(g * A * .8 * Math.sin(this.t * lerp(2.2, 7.5, this.wf) - .9))) } sk.done() }
     if (sk.by.has('weapon')) { const i = sk.by.get('weapon'), g = this.info.grip.R; sk.A[i] = mul(sk.A[sk.by.get('handR')], g.q); sk.P[i] = sk.G.R }
     if (sk.by.has('lure1')) { const w = Math.sin(this.t * 2.1) * 7 + this.sp * 4; sk.local('lure1', rx(w)); sk.local('lure2', rx(w * 1.3)); sk.local('lure3', rx(w * 1.4)); sk.place(sk.by.get('bulb')) }
-    for (const c of this.cloth) c.step(this, dt, this.t); if (this.baked) this.places(bake, act, a, dt); else { sk.done(); this.write() }
+    for (const c of this.cloth) c.step(this, dt, this.t); if (this.str) this.bend(act, dt); if (this.baked) this.places(bake, act, a, dt); else { sk.done(); this.write() }
     if (act?.m.tumble) { const [t0, t1] = act.m.tumble, k = clamp((act.t - t0) / (t1 - t0)), an = TAU * (k * k * (3 - 2 * k) * .5 + k * .5), c = .52 * this.k; const r = act.roll ?? 0; this.root.rotation.set(0, a.yaw, 0); const q = new T.Quaternion().setFromAxisAngle(new T.Vector3(Math.cos(a.yaw + r), 0, -Math.sin(a.yaw + r)), an); this.root.quaternion.premultiply(q); const off = new T.Vector3(0, c, 0).applyQuaternion(q); this.root.position.x -= off.x; this.root.position.y += c - off.y; this.root.position.z -= off.z }
   }
   /** figures with extra bones also need positions written (their weapon is not a child of the hand) */
