@@ -1,5 +1,6 @@
 // Shared look: fog that pools in low ground, weathering, rim light, dissolves, and ground and stone made on the graphics card.
 import * as T from 'three'
+import { grab } from './pak.js'
 
 export const G = {
   time: { value: 0 }, fogA: { value: new T.Color('#0c1a20') }, fogB: { value: new T.Color('#16303a') }, fogP: { value: new T.Vector4(0.03, 0.25, 0, 6) }, sunDir: { value: new T.Vector3(0.4, 0.5, -0.6).normalize() }, sunCol: { value: new T.Color('#28465a') },
@@ -68,7 +69,7 @@ export function dress(mat, kind = 'prop', extra = {}) {
 
 export const LAYER = { sand: 0, cobble: 1, wall: 2, rock: 3, soil: 4, plank: 5, flag: 6, snow: 7 }
 export async function loadTiles(r) {
-  const pic = async n => createImageBitmap(await (await fetch(`assets/tiles/${n}.webp`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+  const pic = async n => createImageBitmap(new Blob([await grab(`assets/tiles/${n}.webp`)]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const mk = async k => {
     const im = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(i => pic(k + i))), S = im[0].width, gl = r.getContext(), t = new T.DataArrayTexture(null, S, S, 8); t.format = T.RGBAFormat; t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.source.dataReady = false; t.needsUpdate = true
     r.initTexture(t); const h = r.properties.get(t).__webglTexture; r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D_ARRAY, h); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)

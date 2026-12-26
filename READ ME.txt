@@ -21,10 +21,16 @@ You can move this whole folder anywhere, or copy it to a USB stick. Keep the
 THE GAME
 
 You walk a drowned pilgrim road through five lands, each guarded by at least one
-boss. Foes and bosses pay you Tolls. Rest at a Lantern to heal, refill your
-flask and spend Tolls on levels, or on tempering a weapon with Tide Shards.
-Resting also brings the ordinary foes back. If you fall, your Tolls lie where
-you fell; reach them before you fall again and they are yours.
+boss. Foes and bosses pay you Tolls.
+
+Lanterns are your checkpoints. Light one and you wake there whenever you fall,
+and when you come back another day. Rest at it to heal, refill your flask and
+spend Tolls on levels, or on tempering a weapon with Tide Shards. Resting also
+brings the ordinary foes back. If you fall, your Tolls lie where you fell;
+reach them before you fall again and they are yours.
+
+Lost? Stand by a lit Lantern and follow the sparks that drift from it. Stuck?
+Press Escape and choose "Return to last Lantern".
 
 The road leads to the Forecourt, where the Oracle trades and three gates stand
 open in any order. Put out all three fires and the last gate sinks. After the

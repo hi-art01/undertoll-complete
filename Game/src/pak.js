@@ -1,6 +1,13 @@
 // Reads the game's packed models: one file with geometry, textures, bones and captured motion.
 import * as T from 'three'
 
+const nap = t => new Promise(r => setTimeout(r, t))
+/** the bytes of a file, asked for again (up to five times, waiting longer each time) when the connection drops or the server is busy */
+export async function grab(url) {
+  for (let i = 0; ; i++) {
+    let why; try { const r = await fetch(url); if (r.ok) return await r.arrayBuffer(); why = new Error(`${url}: ${r.status}`); if (r.status < 500 && r.status !== 429 && r.status !== 408) i = 9 } catch (e) { why = e } if (i >= 4) throw Object.assign(new Error(why.message), { lost: true }); await nap(400 * 2 ** i)
+  }
+}
 const tex = async (bytes, srgb, near) => {
   const t = new T.Texture(await createImageBitmap(new Blob([bytes.slice()]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
   t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; if (srgb) t.colorSpace = T.SRGBColorSpace
@@ -8,8 +15,7 @@ const tex = async (bytes, srgb, near) => {
   t.needsUpdate = true; return t
 }
 export async function readPak(url, make = m => new T.MeshStandardMaterial(m)) {
-  const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`)
-  const buf = await r.arrayBuffer(), dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x314b5055) throw new Error('not a pak: ' + url)
+  const buf = await grab(url), dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x314b5055) throw new Error('not a pak: ' + url)
   const jl = dv.getUint32(4, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl))), base = 8 + jl
   const bytes = i => new Uint8Array(buf, base + J.images[i].o, J.images[i].l)
   const T8 = { f: Float32Array, b: Int8Array, B: Uint8Array, H: Uint16Array, h: Int16Array, I: Uint32Array }

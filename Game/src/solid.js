@@ -1,12 +1,15 @@
 // What you can stand on and what stops you: a height grid for open ground, finer grids for built places, and simple shapes for props.
 import { clamp, lerp, v } from './vec.js'
+import { grab } from './pak.js'
 export const NO = -900
 /** a walkable-height grid placed in the world */
 export class Patch {
   constructor(d, o) { Object.assign(this, d); const a = (o.yaw || 0); this.c = Math.cos(a); this.s = Math.sin(a); this.x = o.x || 0; this.y = o.y || 0; this.z = o.z || 0; this.r = Math.hypot(this.nx, this.nz) * this.cell; this.top = d.top }
   static async load(url) {
-    const b = await (await fetch(url)).arrayBuffer(), f = new Float32Array(b, 0, 6), nx = f[3], nz = f[4], h = new Int16Array(b, 24, nx * nz), wall = new Int16Array(b, 24 + nx * nz * 2, nx * nz), m = Math.round(.9 / f[2])
+    const b = await grab(url), f = new Float32Array(b, 0, 6), nx = f[3], nz = f[4], h = new Int16Array(b, 24, nx * nz), wall = new Int16Array(b, 24 + nx * nz * 2, nx * nz), m = Math.round(.9 / f[2])
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (h[k] === -32768 && wall[k] < 60 && (i < m || j < m || i >= nx - m || j >= nz - m)) h[k] = -32767 } // the open rim belongs to the ground around it
+    // a hole or two in open floor, with nothing standing there, is only noise and would be a post nobody can see
+    for (let t = 0; t < 2; t++) { const fill = []; for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i; if (h[k] !== -32768) continue; let n = 0, s = 0, lo = 1e5, hi = -1e5; for (const d of [-1, 1, -nx, nx, -nx - 1, 1 - nx, nx - 1, nx + 1]) { const y = h[k + d]; if (y > -32767) { n++; s += y; lo = Math.min(lo, y); hi = Math.max(hi, y) } } if (n >= 6 && hi - lo < 90 && wall[k] < hi + 60) fill.push([k, Math.round(s / n)]) } for (const [k, y] of fill) h[k] = y }
     return { x0: f[0], z0: f[1], cell: f[2], nx, nz, h, wall }
   }
   local(x, z) { const dx = x - this.x, dz = z - this.z; return [(dx * this.c - dz * this.s - this.x0) / this.cell, (dx * this.s + dz * this.c - this.z0) / this.cell] }
@@ -31,19 +34,23 @@ export class Solid {
     let hit = null; for (let it = 0; it < 2; it++) for (const o of this.near(p[0], p[2])) {
       if (!o.on || p[1] > o.y1 - .35 || p[1] + 1.6 < o.y0) continue; const dx = p[0] - o.x, dz = p[2] - o.z
       if (o.r !== undefined) { const d = Math.hypot(dx, dz), m = o.r + r; if (d < m) { const k = d > 1e-4 ? (m - d) / d : 1; p[0] += dx * k; p[2] += dz * k; hit = o } }
-      else { const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c, qx = clamp(lx, -o.hx, o.hx), qz = clamp(lz, -o.hz, o.hz); let ex = lx - qx, ez = lz - qz; const d = Math.hypot(ex, ez); if (d < r) { if (d < 1e-5) { const ax = o.hx - Math.abs(lx), az = o.hz - Math.abs(lz); if (ax < az) { ex = Math.sign(lx) * (ax + r); ez = 0 } else { ez = Math.sign(lz) * (az + r); ex = 0 } } else { ex *= (r - d) / d; ez *= (r - d) / d } p[0] += ex * o.c + ez * o.s; p[2] += -ex * o.s + ez * o.c; hit = o } }
+      else { const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c, qx = clamp(lx, -o.hx, o.hx), qz = clamp(lz, -o.hz, o.hz); let ex = lx - qx, ez = lz - qz; const d = Math.hypot(ex, ez); if (d < r) { if (d < 1e-5) { const ax = o.hx - Math.abs(lx), az = o.hz - Math.abs(lz); if (ax < az) { ex = (Math.sign(lx) || 1) * (ax + r); ez = 0 } else { ez = (Math.sign(lz) || 1) * (az + r); ex = 0 } } else { ex *= (r - d) / d; ez *= (r - d) / d } p[0] += ex * o.c + ez * o.s; p[2] += -ex * o.s + ez * o.c; hit = o } }
     } return hit
   }
   ok(x, z, y) { const h = this.floor(x, z); return h !== NO && h - y < .62 && h > this.water - 1.05 }
-  /** walk from p by (dx, dz): slides along walls and refuses cliffs and deep water */
+  /** walk from p by (dx, dz): slides along walls, refuses deep water and any bank too steep to climb back up, but a lump underfoot is not a cliff */
   walk(p, dx, dz, r = .35, air = false) {
     const L = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(L / (r * .8))); let hit = null; dx /= n; dz /= n
     for (let i = 0; i < n; i++) {
-      const x0 = p[0], z0 = p[2], y = p[1], q = Math.max(.15, r * .6), f0 = this.floor(x0, z0), fits = (x, z) => { const h = this.floor(x, z); if (h === NO || h < this.water - 1.05) return false; const o = this.out(x, z); if (o > 0 && !this.inPatch(x, z) && (this.inPatch(x0, z0) || o >= this.out(x0, z0))) return false; if (h - y > (air ? .9 : .62)) return false; if (!air && Math.abs(h - f0) > .02 && !this.inPatch(x, z) && !this.inPatch(x0, z0)) { const k = (h - f0) / Math.max(.02, Math.hypot(x - x0, z - z0)); if (k > this.maxSlope || k < -1.5) return false } const hx = this.floor(x + q, z), hz = this.floor(x, z + q), hX = this.floor(x - q, z), hZ = this.floor(x, z - q), lim = y + .95; return !(hx === NO || hz === NO || hX === NO || hZ === NO || hx > lim || hz > lim || hX > lim || hZ > lim) }
-      let nx = x0 + dx, nz = z0 + dz; if (!fits(nx, nz)) { if (fits(nx, z0)) nz = z0; else if (fits(x0, nz)) nx = x0; else { const a = Math.atan2(dx, dz), l = Math.hypot(dx, dz); let done = false; for (const t of [.7, -.7, 1.3, -1.3]) { const ex = x0 + Math.sin(a + t) * l * .6, ez = z0 + Math.cos(a + t) * l * .6; if (fits(ex, ez)) { nx = ex; nz = ez; done = true; break } } if (!done) { nx = x0; nz = z0 } } hit = hit || 'land' }
-      p[0] = nx; p[2] = nz; const h = this.push(p, r); if (h) { hit = h; if (!fits(p[0], p[2])) { p[0] = x0; p[2] = z0 } }
+      const x0 = p[0], z0 = p[2], y = p[1], q = Math.max(.15, r * .6), f0 = this.floor(x0, z0), fits = (x, z) => { const h = this.floor(x, z); if (h === NO || h < this.water - 1.05) return false; const o = this.out(x, z); if (o > 0 && !this.inPatch(x, z) && (this.inPatch(x0, z0) || o >= this.out(x0, z0))) return false; if (h - y > (air ? .9 : .62) || y - h > 1.2) return false; if (Math.abs(h - f0) > .02 && !this.inPatch(x, z) && !this.inPatch(x0, z0)) { const k = (h - f0) / Math.max(.02, Math.hypot(x - x0, z - z0)); if (Math.abs(k) > this.maxSlope) { const l = .9 / Math.max(1e-6, Math.hypot(x - x0, z - z0)); if (!(Math.abs(this.floor(x0 + (x - x0) * l, z0 + (z - z0) * l) - f0) < .6) && !(k < 0 && Math.abs(this.floor(x - (x - x0) * l, z - (z - z0) * l) - h) < .6)) return false } } const hx = this.floor(x + q, z), hz = this.floor(x, z + q), hX = this.floor(x - q, z), hZ = this.floor(x, z - q), lim = y + .95; return !(hx === NO || hz === NO || hX === NO || hZ === NO || hx > lim || hz > lim || hX > lim || hZ > lim) }
+      let nx = x0 + dx, nz = z0 + dz; if (!fits(nx, nz)) { const a = Math.atan2(dx, dz), l = Math.hypot(dx, dz); nx = x0; nz = z0; for (const t of [.3, -.3, .6, -.6, .9, -.9, 1.25, -1.25]) { const k = l * Math.cos(t), ex = x0 + Math.sin(a + t) * k, ez = z0 + Math.cos(a + t) * k; if (fits(ex, ez)) { nx = ex; nz = ez; break } } hit = hit || 'land' }
+      p[0] = nx; p[2] = nz; const h = this.push(p, r); if (h) { hit = h; if (!fits(p[0], p[2])) { const f = this.floor(p[0], p[2]), o = this.out(p[0], p[2]); if (f === NO || f < this.water - 1.05 || Math.abs(f - f0) > .05 + this.maxSlope * Math.hypot(p[0] - x0, p[2] - z0) || o > 0 && !this.inPatch(p[0], p[2]) && o > this.out(x0, z0)) { p[0] = x0; p[2] = z0 } } }
+      // wedged where nobody should stand: step to the nearest proper footing
+      if (p[0] === x0 && p[2] === z0 && (!fits(x0, z0) || this.push([x0, y, z0], r))) out: for (let l = .08; l < .8; l += .08) for (let t = 0; t < 20; t++) { const ex = x0 + Math.sin(t * .31416) * l, ez = z0 + Math.cos(t * .31416) * l; if (fits(ex, ez) && !this.push([ex, y, ez], r) && [.2, .4, .6, .8].every(s => { const f = this.floor(x0 + (ex - x0) * s, z0 + (ez - z0) * s); return f !== NO && Math.abs(f - y) < .62 })) { p[0] = ex; p[2] = ez; break out } }
     } return hit
   }
+  /** can someone standing at p get anywhere? false in a small pocket with every way out closed */
+  open(p, r = .35, n = 60) { const K = q => Math.round(q[0] * 2) + ',' + Math.round(q[2] * 2), todo = [p.slice()], seen = new Set([K(p)]); while (todo.length && seen.size < n) { const a = todo.pop(); for (let k = 0; k < 10; k++) { const q = a.slice(); this.walk(q, Math.sin(k * .6283) * .6, Math.cos(k * .6283) * .6, r); q[1] = this.floor(q[0], q[2]); const id = K(q); if (!seen.has(id)) { seen.add(id); todo.push(q) } } } return seen.size >= n }
   /** how far along a -> b before something is in the way (0..1) */
   ray(a, b, pad = 0, see = false) {
     const d = v.sub(b, a), L = v.len(d); if (L < 1e-3) return 1; let best = 1; const seen = new Set(), n = Math.ceil(L / .35)

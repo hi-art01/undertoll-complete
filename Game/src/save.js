@@ -38,8 +38,11 @@ export function give(s, loot) {
 export function again(s) { s.ng++; s.done = Object.fromEntries(Object.entries(s.done).filter(([k]) => k.startsWith('got:'))); s.seals = []; s.open = false; s.lamps = {}; s.lost = null; s.seen = {}; s.place = { level: 'strand', lamp: null } }
 
 const KEY = 'undertoll.save.', SET = 'undertoll.settings'
+/** the browser's memory, or our own for this sitting if it keeps none (some private windows) */
+const mem = new Map(), box = { get(k) { if (mem.has(k)) return mem.get(k); try { return localStorage.getItem(k) } catch { return null } }, put(k, x) { try { localStorage.setItem(k, x); mem.delete(k); return true } catch { mem.set(k, x); return false } }, del(k) { mem.delete(k); try { localStorage.removeItem(k) } catch { } } }
 export const store = {
-  list: () => [0, 1, 2].map(i => { try { return JSON.parse(localStorage.getItem(KEY + i)) } catch { return null } }), put(i, s) { try { localStorage.setItem(KEY + i, JSON.stringify(s)); return true } catch { return false } }, del(i) { localStorage.removeItem(KEY + i) },
-  settings() { let s = {}; try { s = JSON.parse(localStorage.getItem(SET)) || {} } catch { } return { q: 'medium', all: .8, music: .55, fx: .9, sens: 1, inv: false, numbers: true, shake: 1, keys: {}, name: '', last: 0, ...s } }, keep(s) { try { localStorage.setItem(SET, JSON.stringify(s)) } catch { } },
+  works: () => box.put('undertoll.try', '1') && (box.del('undertoll.try'), true),
+  list: () => [0, 1, 2].map(i => { try { return JSON.parse(box.get(KEY + i)) } catch { return null } }), put: (i, s) => box.put(KEY + i, JSON.stringify(s)), del: i => box.del(KEY + i),
+  settings() { let s = {}; try { s = JSON.parse(box.get(SET)) || {} } catch { } return { q: 'medium', all: .8, music: .55, fx: .9, sens: 1, inv: false, numbers: true, shake: 1, keys: {}, name: '', last: 0, ...s } }, keep: s => box.put(SET, JSON.stringify(s)),
 }
 export { clamp }
