@@ -67,7 +67,10 @@ export const LEVELS = {
     build(b) {
       b.lantern('hub', 'The Forecourt', 0, 3, 0); b.put('oath', 0, 3, 0, { up: .03, solid: false, s: .9 }); b.put('saint', 0, -6.5, 0, { s: 1.5 }); b.candles(1.6, -5.6); b.candles(-1.5, -5.4); b.candles(.8, -4.9, { light: 0 })
       // the way down
-      const g = b.thing('gate', 0, -29, 0, { s: 1.5 }); b.gateM = g; b.solid.box(0, -29.2, 4, .7, 0, -9, 99); b.gateC = b.solid.box(0, -29, 2.6, .5, 0, -9, 99); for (const x of [-4.8, 4.8]) { b.put('column', x, -27.5, 0); b.put('finial', x * 1.3, -24.5, 0, { s: .8 }) } b.seals = [-3.4, 0, 3.4].map((x, i) => { const y = b.put('brazier', x * 1.2, -21 - (i === 1 ? 0 : 0) + Math.abs(x) * .3, 0); return [x * 1.2, y + 1.75, -21 + Math.abs(x) * .3] })
+      const g = b.thing('gate', 0, -29, 0, { s: 1.5 }); b.gateM = g; for (const x of [-3.15, 3.15]) b.solid.box(x, -29.2, .95, .7, 0, -9, 99); b.solid.box(0, -30.3, 2.6, .3, 0, -9, 99); b.gateC = b.solid.box(0, -29, 2.6, .5, 0, -9, 99)
+      const leaf = {}, gy = g.root.position.y, down = b.fx.stair([0, gy + .05, -29.85], 4.6, 6.3), shine = b.lamp([0, gy + 2, -28.6], '#4fe0b8', 8, 9, .18); down.removeFromParent(); b.root.add(down); g.root.traverse(o => { if (o.isMesh && (o.name === 'L' || o.name === 'R')) leaf[o.name] = o.parent }); const leafC = [-1, 1].map(s => b.solid.box(s * 1.9, -28.1, .16, .95, 0, -9, 99))
+      /** how far the two doors stand open, 0 to 1 */
+      b.gateTo = k => { leaf.L.rotation.y = -1.42 * k; leaf.R.rotation.y = 1.42 * k; down.visible = k > 0; shine.on = k; b.gateC.on = k < .95; for (const c of leafC) c.on = k >= .95 }; b.gateTo(0); for (const x of [-4.8, 4.8]) { b.put('column', x, -27.5, 0); b.put('finial', x * 1.3, -24.5, 0, { s: .8 }) } b.seals = [-3.4, 0, 3.4].map((x, i) => { const y = b.put('brazier', x * 1.2, -21 - (i === 1 ? 0 : 0) + Math.abs(x) * .3, 0); return [x * 1.2, y + 1.75, -21 + Math.abs(x) * .3] })
       b.uses.push({ kind: 'seal', p: [0, b.y(0, -26), -26], r: 4, label: () => 'The Drowned Gate' })
       b.gate('strand', 0, 28, 0, { at: 'top', label: 'Down to the Strand' }); b.gate('mere', -27.5, 4, Math.PI / 2, { label: 'To Gallowmere' }); b.gate('road', 27.5, 4, Math.PI / 2, { label: 'To the Redhorn Road' }); b.gate('watch', -22, -20, Math.PI / 4 + .1, { label: 'To Highwatch' })
       // those who stopped here

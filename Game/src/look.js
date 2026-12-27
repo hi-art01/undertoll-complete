@@ -4,6 +4,8 @@ import { grab } from './pak.js'
 
 export const G = {
   time: { value: 0 }, fogA: { value: new T.Color('#0c1a20') }, fogB: { value: new T.Color('#16303a') }, fogP: { value: new T.Vector4(0.03, 0.25, 0, 6) }, sunDir: { value: new T.Vector3(0.4, 0.5, -0.6).normalize() }, sunCol: { value: new T.Color('#28465a') },
+  // walls that stand between the eye and you are looked through: two lines on the ground, and how much of each is gone
+  cutA: { value: new T.Vector4(0, 0, 0, 0) }, cutB: { value: new T.Vector4(0, 0, 0, 0) }, cutK: { value: new T.Vector4(0, 0, 0, 0) },
   rim: { value: new T.Color('#3d6a80') }, wet: { value: 0.6 }, grim: { value: 0.75 }, tint: { value: new T.Color('#8fb3b5') }, tiles: { value: null }, tilesN: { value: null }, noise: { value: null }, snow: { value: 0 }, wind: { value: new T.Vector3(1, 0.4, 0.6) }, fill: { value: new T.Color('#9ab4c0').multiplyScalar(1.5) },
 }
 const FOG = /* glsl */`
@@ -39,15 +41,16 @@ const DETAIL = scales => /* glsl */`
 /** wrap a standard material with the shared look. kind: 'who' (characters), 'prop', 'plain' */
 export function dress(mat, kind = 'prop', extra = {}) {
   const U = { ...FOG_UNIFORMS, uNoise: G.noise, uDis: { value: 0 }, uDisCol: { value: new T.Color('#46ffe0') }, uFlash: { value: new T.Color(0, 0, 0) }, uRimK: { value: kind === 'who' ? 1 : 0 }, uFill: G.fill, uAura: { value: new T.Color(0, 0, 0) }, uGrimK: { value: extra.grim ?? (kind === 'prop' ? 1 : 0) }, uGhost: { value: new T.Vector4(0, 0, 0, 0) } }
-  mat.userData.U = U; mat.fog = false
+  const cut = kind !== 'who'; if (cut) { U.uCutA = G.cutA; U.uCutB = G.cutB; U.uCutK = G.cutK } mat.userData.U = U; mat.fog = false
   const pal = extra.pal || 0, leaf = extra.leaf || 0
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U)
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vOp;' + (pal ? ' varying vec3 vOn;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n vOp = position;' + (pal ? ' vOn = normal;' : '')).replace('#include <project_vertex>', VERT_WP)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FOG}\nuniform sampler2D uNoise; uniform float uDis, uRimK, uGrimK; uniform vec3 uDisCol, uFlash, uFill, uAura; uniform vec4 uGhost;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FOG}\nuniform sampler2D uNoise; uniform float uDis, uRimK, uGrimK; uniform vec3 uDisCol, uFlash, uFill, uAura; uniform vec4 uGhost;${cut ? ' uniform vec4 uCutA, uCutB; uniform vec4 uCutK;' : ''}
       float nz(vec3 p) { return texture2D(uNoise, p.xz).r * .4 + texture2D(uNoise, p.xy + .37).r * .3 + texture2D(uNoise, p.zy + .71).r * .3; }
       varying vec3 vOp;${pal ? ' varying vec3 vOn; vec3 pCol;' + DETAIL(pal > 1) : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>${pal ? '\n pCol = diffuseColor.rgb;' : ''}
+        ${cut ? 'if (uCutK.x + uCutK.y > .01 && vWp.y > uCutK.z) { float ca = uCutK.x * smoothstep(0., .12, uCutA.w - dot(uCutA.xyz, vWp)), cb = uCutK.y * smoothstep(0., .12, uCutB.w - dot(uCutB.xyz, vWp)); if (max(ca, cb) * (1. - smoothstep(uCutK.w + .8, uCutK.w + 2.6, distance(vWp, cameraPosition))) > .02 + .96 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; }' : ''}
         float dsN = 0.; if (uDis > 0.) { dsN = nz(vOp * .55) + .12 * vOp.y - .1; if (dsN < uDis * 1.25 - .12) discard; }
         float gk = uGrimK * uGrim, gUp = 0.; if (gk > 0.) { vec3 gn = normalize(cross(dFdx(vWp), dFdy(vWp))); gUp = smoothstep(.45, .95, gn.y); float a = nz(vWp * .11), b = nz(vWp * .47 + (a - .5) * vec3(1.3, .7, -1.1)), l = dot(diffuseColor.rgb, vec3(.3, .55, .15));
           vec3 q = mix(vec3(l), diffuseColor.rgb, 1. - .5 * gk) * mix(vec3(1.), uTint, .55 * gk); q *= mix(1., (.42 + .75 * a) * (.62 + .6 * b), gk);

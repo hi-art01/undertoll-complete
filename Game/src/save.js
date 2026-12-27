@@ -11,7 +11,7 @@ export const ORIGINS = {
 export const ATTR = { vig: ['Vigor', 'More health'], end: ['Endurance', 'More stamina'], str: ['Strength', 'Heavy arms hit harder'], dex: ['Dexterity', 'Swift arms and bows hit harder'], res: ['Resonance', 'Spells hit harder, more resolve'] }
 export const TINTS = { none: null, tide: '#6fc8d0', ember: '#e08a60', moss: '#8fb070', dusk: '#a088d8', bone: '#e8dcc0', blood: '#b84a48' }
 
-export const fresh = (name, origin, tint) => { const o = ORIGINS[origin]; return { v: 1, name, origin, tint, lvl: 1, at: { ...o.at }, tolls: 0, shards: 1, arms: Object.fromEntries(o.arms.map(a => [a, 0])), shields: o.shield ? [o.shield] : [], charms: [], eq: { r: [o.arms[0], o.arms[1] || null], cur: 0, l: o.shield, c: [null, null] }, flask: 4, brew: 0, urns: 3, lamps: {}, done: {}, seals: [], open: false, place: { level: 'strand', lamp: null }, lost: null, ng: 0, time: 0, deaths: 0, bought: 0, seen: {}, ended: 0 } }
+export const fresh = (name, origin, tint) => { const o = ORIGINS[origin]; return { v: 1, name, origin, tint, lvl: 1, at: { ...o.at }, tolls: 0, shards: 1, arms: Object.fromEntries(o.arms.map(a => [a, 0])), shields: o.shield ? [o.shield] : [], charms: [], eq: { r: [o.arms[0], o.arms[1] || null], cur: 0, l: o.shield, c: [null, null] }, flask: 4, brew: 0, urns: 3, lamps: {}, done: {}, seals: [], open: false, place: { level: 'strand', lamp: null }, lost: null, ng: 0, time: 0, deaths: 0, bought: 0, seen: {}, ended: 0, echo: {}, heard: {} } }
 
 export const costOf = lvl => Math.round(90 + 42 * lvl + 4.6 * lvl ** 2.05)
 export const upCost = k => [1, 2, 2, 3, 3, 4, 5, 6, 7, 8][k]
@@ -19,12 +19,12 @@ const grow = (x, a = 5, soft = 25) => x <= soft ? (x - a) * .019 : (soft - a) * 
 /** numbers a set of choices adds up to */
 export function sums(s, arm = s.eq.r[s.eq.cur]) {
   const A = ARMS[arm] || ARMS.nacre, has = c => s.eq.c.includes(c), at = s.at, hp = 300 + 17 * Math.min(20, Math.max(-5, at.vig - 10)) + 9 * Math.max(0, at.vig - 30); let k = 1; for (const n in A.up) k += A.up[n] * grow(at[n])
-  return { mhp: Math.round(hp * (has('heart') ? 1.18 : 1)), mst: Math.round(100 + 1.8 * Math.min(30, at.end - 10)), pow: Math.round(A.pow * (1 + .10 * (s.arms[arm] || 0)) * k * 10) / 10, mfocus: 100 + 2 * Math.max(0, at.res - 10), stK: has('tide') ? 1.25 : 1, rollK: has('eel') ? .78 : 1, iplus: has('eel') ? .06 : 0, brim: has('brim') ? 1.3 : 1, lowK: has('ember') ? 1.12 : 0, shotK: has('mirror') ? 1.18 : 0, spur: has('spur'), moth: has('moth') ? 1.33 : 1, tooth: has('tooth') }
+  return { mhp: Math.round(hp * (has('heart') ? 1.18 : 1)), mst: Math.round(100 + 1.8 * Math.min(30, at.end - 10)), pow: Math.round(A.pow * (1 + .10 * (s.arms[arm] || 0)) * k * 10) / 10, mfocus: 100 + 2 * Math.max(0, at.res - 10), stK: has('tide') ? 1.25 : 1, rollK: has('eel') ? .78 : 1, iplus: has('eel') ? .06 : 0, brim: has('brim') ? 1.3 : 1, lowK: has('ember') ? 1.12 : 0, shotK: has('mirror') ? 1.18 : 0, spur: has('spur'), moth: has('moth') ? 1.33 : 1, tooth: has('tooth'), wardK: has('knot') ? 1.5 : 0, ribbon: has('ribbon') }
 }
 export const loadOf = s => ({ r: s.eq.r[s.eq.cur], l: s.eq.l, pow: sums(s).pow })
 /** put those numbers on an actor */
 export function wear(a, K, s, full) {
-  const m = sums(s), f = a.mhp ? a.hp / a.mhp : 1; a.mhp = m.mhp; a.hp = full ? m.mhp : Math.max(1, Math.round(m.mhp * f)); a.mst = m.mst; if (full) a.st = a.mst; for (const k of ['stK', 'rollK', 'iplus', 'brim', 'lowK', 'shotK', 'spur']) a[k] = m[k]; a.flaskUp = s.brew; if (K) { K.mfocus = m.mfocus; K.mflasks = s.flask; if (full) K.flasks = s.flask; K.bombs = s.urns }
+  const m = sums(s), f = a.mhp ? a.hp / a.mhp : 1; a.mhp = m.mhp; a.hp = full ? m.mhp : Math.max(1, Math.round(m.mhp * f)); a.mst = m.mst; if (full) a.st = a.mst; for (const k of ['stK', 'rollK', 'iplus', 'brim', 'lowK', 'shotK', 'spur', 'wardK', 'ribbon']) a[k] = m[k]; a.flaskUp = s.brew; if (K) { K.mfocus = m.mfocus; K.mflasks = s.flask; if (full) K.flasks = s.flask; K.bombs = s.urns }
 }
 /** what a find is called, for the notice on screen */
 export function give(s, loot) {
@@ -35,7 +35,7 @@ export function give(s, loot) {
   } return out
 }
 /** begin again, with everything you know */
-export function again(s) { s.ng++; s.done = Object.fromEntries(Object.entries(s.done).filter(([k]) => k.startsWith('got:'))); s.seals = []; s.open = false; s.lamps = {}; s.lost = null; s.seen = {}; s.place = { level: 'strand', lamp: null } }
+export function again(s) { s.ng++; s.done = Object.fromEntries(Object.entries(s.done).filter(([k]) => k.startsWith('got:'))); s.seals = []; s.open = false; s.lamps = {}; s.lost = null; s.seen = { tut: 1 }; s.heard = {}; s.end = null; s.place = { level: 'strand', lamp: null } }
 
 const KEY = 'undertoll.save.', SET = 'undertoll.settings'
 /** the browser's memory, or our own for this sitting if it keeps none (some private windows) */

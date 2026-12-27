@@ -3,25 +3,31 @@ UNDERTOLL: THE GAME, THE MODEL VIEWER AND EVERY MODEL
 
 START HERE
 
-  Play Undertoll       opens the game in your browser
-  Open Model Viewer    opens every model in this folder in your browser
-  Models               the model files themselves, to use anywhere you like
+  Play Undertoll         opens the game in your browser
+  Host Undertoll Online  opens the game, and a link your friends can join by
+  Open Model Viewer      opens every model in this folder in your browser
+  Models                 the model files themselves, to use anywhere you like
 
-Double-click either of the first two. A small black window opens with it: keep
+Double-click any of the first three. A small black window opens with it: keep
 that open while you play or look around, and close it when you are finished.
 
-Both need Node.js, which is already on the computer this was made on. On another
-computer, install it free from nodejs.org first. Nothing else is needed, and
-neither one uses the internet.
+All three need Node.js, which is already on the computer this was made on. On
+another computer, install it free from nodejs.org first. Only hosting online
+uses the internet; it also needs Cloudflare's free tunnel program, and offers to
+install it if it is missing.
 
 You can move this whole folder anywhere, or copy it to a USB stick. Keep the
-"Game" and "Model Viewer" folders next to the two start files.
+"Game" and "Model Viewer" folders next to the start files.
 
 
 THE GAME
 
-You walk a drowned pilgrim road through five lands, each guarded by at least one
-boss. Foes and bosses pay you Tolls.
+A bell once rang every dusk to bring the boats home. One foggy evening nobody
+rang it, and the king's daughter was on the last ferry. He had it rung again and
+would not let it stop, and everyone the sea had ever taken came walking back.
+That was sixty years ago. You wake on the sand and follow the drowned road
+through five lands, each guarded by at least one boss, down to the bell. Foes
+and bosses pay you Tolls.
 
 Lanterns are your checkpoints. Light one and you wake there whenever you fall,
 and when you come back another day. Rest at it to heal, refill your flask and
@@ -33,8 +39,9 @@ Lost? Stand by a lit Lantern and follow the sparks that drift from it. Stuck?
 Press Escape and choose "Return to last Lantern".
 
 The road leads to the Forecourt, where the Oracle trades and three gates stand
-open in any order. Put out all three fires and the last gate sinks. After the
-ending you can begin again, stronger, against stronger foes.
+open in any order. Put out all three fires and the last gate opens. At the
+bottom you decide what becomes of the bell: there are two endings. After either
+you can begin again, stronger, against stronger foes.
 
   W A S D, mouse   walk, look            Q            fix your eyes on a foe
   Left click       light attack          R            drink from the flask
@@ -47,6 +54,19 @@ ending you can begin again, stronger, against stronger foes.
 With your eyes fixed on a foe, flick the mouse to pick another one, or push it
 gently to look past the one you have. With no foe near, Q turns the view to
 where you are facing.
+
+PARRYING. Press C just as a blade glints and starts to fall. The blow is thrown
+back, time slows, and the foe is left wide open: strike at once for a riposte,
+the heaviest blow you have. Meet it at the very last moment and it hits harder
+still, heals you a little and gives back your breath. A quick tap of Shift works
+too, but never as well. Arrows and bolts go back to whoever sent them. Shapes on
+the ground cannot be parried.
+
+THE STORY. Scenes play when you first reach a land, meet a boss or put out a
+fire. In a scene, E goes to the next line, and holding E skips the rest. Twelve
+memories of the abbey are hidden along the road, two or so in each land: look
+for pale figures, and stand by them to listen. What you hear is kept in the
+Journal, under Tab, and some of it changes what people have to say to you.
 
 Every boss fights in three stages. The marks on its health bar show where it
 changes, and it learns new attacks each time.
@@ -63,7 +83,16 @@ If a laptop feels slow, plug it in. On battery saver, Edge holds games to
 
 PLAYING WITH OTHERS
 
-  1  Choose "Play together", then "Open a room".
+FRIENDS ANYWHERE. Double-click "Host Undertoll Online". After a few seconds the
+game opens with a room already made and a link to copy. Send your friends that
+link: they open it in any browser, and install nothing. Your computer runs the
+game, so keep the black window open while you play. Closing it closes the link.
+You get a new link each time. Anyone who has it can open the game, so give it
+only to people you want there.
+
+FRIENDS ON THE SAME WI-FI. Nothing goes over the internet this way.
+
+  1  Open "Play Undertoll", choose "Play together", then "Open a room".
   2  If Windows asks, allow Node.js on private networks.
   3  Send your friends the address on the screen. They open it in their own
      browser, on the same Wi-Fi or network. They install nothing.
@@ -73,15 +102,21 @@ In the story everyone earns their own Tolls and finds, and a fallen friend can
 be raised with one sip of your flask. The host can also give a friend the seat
 of the bosses, so the group meets a real player behind each fog door.
 
-ON THE INTERNET. The game can also run as a website, on a host such as Render.
+AS A WEBSITE. The game can also run all the time, on a host such as Render.
 Connect the GitHub copy of this folder there as a Node web service, with
 "npm install && npm run build" as the build command and "npm start" as the start
 command. "Open a room" then gives you a link that works for friends anywhere.
 
 BOSS MODE is one fight: one of you is the boss, the rest are knights. Pick any
 of ten bosses, the arena and how cruel it is, and let the game fill empty
-places with companions. It works alone too, on either side. As the boss, your
-moves and their keys are listed on the right of the screen.
+places with companions. It works alone too, on either side. As the boss, you
+alone decide what it does: your moves and their keys are listed on the right of
+the screen, and the strongest wake as you are hurt.
+
+THE LONG TOLL is all ten bosses in a row, alone, each harder than the last.
+After every one you pick one of three gifts to carry on with. Start it from Boss
+mode, or touch the statue with the bow in the Forecourt to walk it with your own
+weapon. It takes about ten minutes, and your furthest walk is remembered.
 
 
 THE MODELS
