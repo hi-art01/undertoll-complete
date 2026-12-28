@@ -18,6 +18,17 @@ export function mats(p, kind, own) {
 }
 export function model(n, kind = 'prop', own = false) { const p = got(n); if (!p) throw new Error('not loaded: ' + n); const s = spawn(p, mats(p, kind, own)); s.mats = [...new Set(s.meshes.map(m => m.material))]; s.root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true } }); return s }
 
+/** a figure without what it was modelled holding: every triangle that rides rigidly on a hand and reaches well past it is left out */
+const pared = new Map()
+function pare(p) {
+  if (pared.has(p)) return pared.get(p); const at = Object.fromEntries(p.bones.map((b, i) => [b.name, i])), own = ['handR', 'handL'].map(n => [at[n], p.bones[at[n]]?.head]).filter(x => x[1]), rod = at.weapon, far = .15 * (p.info?.s || 1), kin = new Set(p.bones.map((b, i) => /^(hand|thumb|fing|finb)/.test(b.name) ? i : -1))
+  const L = p.geos.map(g => {
+    const P = g.attributes.position, J = g.attributes.skinIndex, W = g.attributes.skinWeight, I = g.index; if (!J) return g; const n = P.count, off = new Uint8Array(n)
+    for (let i = 0; i < n; i++) { let w = [0, 0], r = 0; for (let k = 0; k < 4; k++) { const j = J.getComponent(i, k), x = W.getComponent(i, k); own.forEach(([b], e) => { if (j === b || kin.has(j) && p.bones[j].name.endsWith(p.bones[b].name.slice(-1))) w[e] += x }); if (j === rod) r += x } if (r > .5) { off[i] = 1; continue } own.forEach(([, h], e) => { if (w[e] > .86 && Math.hypot(P.getX(i) - h[0], P.getY(i) - h[1], P.getZ(i) - h[2]) > far) off[i] = 1 }) }
+    const out = []; for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); if (off[a] + off[b] + off[c] < 1) out.push(a, b, c) } const q = new T.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(out); q.boundingBox = g.boundingBox; q.boundingSphere = g.boundingSphere; return q
+  }); pared.set(p, L); return L
+}
+
 let Mo; export async function readMotion() { const p = await pak('who/hero'), h = new Hum(p.bones, p.info); Mo = { walk: P.readClip(h, p.clips.walk), run: P.readClip(h, p.clips.run) } }
 
 /** measurements for figures that were modelled with their own clips, so they can also use every other move */
@@ -31,7 +42,7 @@ const rename = { bell: 'head' }
 
 // ---- hanging cloth: a short chain of points under gravity, wind and the body's own movement
 class Cloth {
-  constructor(sk, names, o = {}) { this.sk = sk; this.i = names.map(n => sk.by.get(n)); this.H = this.i.map(i => sk.B[i].head); const n = this.H.length, last = v.sub(this.H[n - 1], this.H[n - 2] || v.add(this.H[n - 1], [0, .3, 0])); this.H.push(v.add(this.H[n - 1], v.mul(last, 1))); this.L = this.H.slice(1).map((h, i) => v.dist(h, this.H[i])); this.o = { back: 0, stiff: .06, wind: 1, open: 70, ...o }; this.p = null }
+  constructor(sk, names, o = {}) { this.sk = sk; this.i = names.map(n => sk.by.get(n)); this.H = this.i.map(i => sk.B[i].head); const n = this.H.length, last = v.sub(this.H[n - 1], this.H[n - 2] || v.add(this.H[n - 1], [0, .3, 0])); this.H.push(v.add(this.H[n - 1], v.mul(last, 1))); this.L = this.H.slice(1).map((h, i) => v.dist(h, this.H[i]) * (o.sc || 1)); this.o = { back: 0, stiff: .06, wind: 1, open: 70, ...o }; this.p = null }
   step(w, dt, t, vel) {
     const sk = this.sk, par = sk.par[this.i[0]], A = sk.A[par], O = v.add(sk.P[par], spin(A, v.sub(this.H[0], sk.B[par].head))), n = this.H.length, rest = [O]; for (let k = 1; k < n; k++) rest.push(v.add(rest[k - 1], spin(A, v.sub(this.H[k], this.H[k - 1]))))
     const W = rest.map(w.to); if (!this.p || v.dist(this.p[0], W[0]) > 2.5) { this.p = W.map(x => x.slice()); this.q = W.map(x => x.slice()) }
@@ -48,12 +59,20 @@ const keyAt = (K, t) => { if (!K) return 0; if (t <= K[0][0]) return K[0][1]; fo
 export { keyAt }
 
 class Body {
-  constructor(name, kind = 'who') { this.S = model('who/' + name, kind, true); this.root = this.S.root; this.root.rotation.order = 'YXZ'; this.P = this.S.P; this.info = this.P.info; this.U = this.S.mats.map(m => m.userData.U); this.fl = [0, 0, 0]; this.flv = [0, 0, 0]; this.tr = []; this.prev = null; this.sees = 1 }
+  /** o.sc: drawn larger or smaller than it was made. o.bare: without the arms it was made with */
+  constructor(name, kind = 'who', o = {}) { this.S = model('who/' + name, kind, true); this.root = this.S.root; this.sc = o.sc || 1; if (this.sc !== 1) this.root.scale.setScalar(this.sc); if (o.bare) pare(this.S.P).forEach((g, i) => { this.S.meshes[i].geometry = g }); this.root.rotation.order = 'YXZ'; this.P = this.S.P; this.info = this.P.info; this.U = this.S.mats.map(m => m.userData.U); this.fl = [0, 0, 0]; this.flv = [0, 0, 0]; this.tr = []; this.prev = null; this.sees = 1; this.spins = []; this.fury = 1; if (o.dye) this.stain(this.U, 'uDye', o.dye); if (o.ember) this.stain(this.U, 'uEmber', o.ember); for (const t of o.trim || []) this.hang(...t) }
+  stain(L, k, [c, a = .8, i = 1]) { const x = new T.Color(c); for (const u of L) u[k].value.set(x.r * i, x.g * i, x.b * i, a) }
+  /** something worn over the figure: what, on which bone, where (as it was modelled, or from the bone itself), turned how, how large */
+  hang(n, bone, p, r = [0, 0, 0], s = 1, q = {}) {
+    const B = this.S.bones.get(bone), h = this.P.bones.find(b => b.name === bone)?.head; if (!got(n) || !B || !h) return; const M = model(n, 'who', true), U = M.mats.map(m => m.userData.U); M.root.position.set(...(q.rel ? p : v.sub(p, h))); M.root.rotation.set(...r.map(a => a / 57.29578), 'YXZ'); M.root.scale.setScalar(s); B.add(M.root); if (q.dye) this.stain(U, 'uDye', q.dye); if (q.ember) this.stain(U, 'uEmber', q.ember); this.U.push(...U); if (q.spin) this.spins.push([M.root, q.spin])
+  }
   set(k, x) { for (const u of this.U) u[k].value = x } color(k, c, i = 1) { for (const u of this.U) u[k].value.set(c).multiplyScalar(i) } ghost(c, k) { const x = new T.Color(c); for (const u of this.U) u.uGhost.value.set(x.r, x.g, x.b, k) }
   /** place the figure in the world for this frame */
-  frame(a) { const q = ry(a.yaw * 57.29578 + (a.spinY || 0)), p = [a.p[0], a.p[1] + (a.lift || 0), a.p[2]]; this.q = q; const iq = inv(q); this.to = x => v.add(p, spin(q, x)); this.dir = x => spin(q, x); this.inv = x => spin(iq, x); this.floor = a.p[1]; this.root.position.set(p[0], p[1], p[2]); this.root.rotation.set(0, a.yaw + (a.spinY || 0) / 57.29578, 0) }
+  /** nobody can be struck, or seen, before the first moment they stand somewhere */
+  to() { return [0, -999, 0] }
+  frame(a) { this.fury = a.act?.m.whirl || (a.alive === false ? .1 : a.phase || 1); const q = ry(a.yaw * 57.29578 + (a.spinY || 0)), p = [a.p[0], a.p[1] + (a.lift || 0), a.p[2]]; this.q = q; const iq = inv(q), sc = this.sc; this.to = sc === 1 ? x => v.add(p, spin(q, x)) : x => v.add(p, spin(q, v.mul(x, sc))); this.dir = x => spin(q, x); this.inv = x => spin(iq, x); this.floor = a.p[1]; this.root.position.set(p[0], p[1], p[2]); this.root.rotation.set(0, a.yaw + (a.spinY || 0) / 57.29578, 0) }
   jolt(d, k) { const l = this.inv ? this.inv(d) : d; this.flv = v.add(this.flv, [l[2] * k, 0, -l[0] * k]) }
-  springs(dt) { for (let i = 0; i < 3; i++) { this.flv[i] += (-230 * this.fl[i] - 15 * this.flv[i]) * dt; this.fl[i] = clamp(this.fl[i] + this.flv[i] * dt, -28, 28) } }
+  springs(dt) { for (const [m, k] of this.spins) m.rotateZ(k * dt * this.fury); for (let i = 0; i < 3; i++) { this.flv[i] += (-230 * this.fl[i] - 15 * this.flv[i]) * dt; this.fl[i] = clamp(this.fl[i] + this.flv[i] * dt, -28, 28) } }
   write(rootName) { const sk = this.sk, B = this.S.bones; for (let i = 0; i < sk.B.length; i++) { const q = sk.R[i], b = this.list[i]; b.quaternion.set(q[0], q[1], q[2], q[3]) } const r = sk.root; this.rb.position.set(r[0], r[1], r[2]) }
   link(sk, root) { this.sk = sk; this.list = sk.B.map(b => this.S.bones.get(b.name)); this.rb = this.S.bones.get(root) }
   world(name) { return this.to(this.sk.P[this.sk.by.get(name)]) }
@@ -74,21 +93,24 @@ function bowstring() {
   const g = new T.Group(), a = new T.Mesh(BS.line, BS.lm), b = new T.Mesh(BS.line, BS.lm), arrow = new T.Group(), v1 = new T.Mesh(BS.vane, BS.vm), v2 = new T.Mesh(BS.vane, BS.vm); v2.rotation.z = Math.PI / 2; arrow.add(new T.Mesh(BS.shaft, BS.sm), new T.Mesh(BS.head, BS.hm), v1, v2); arrow.visible = false; g.add(a, b, arrow); g.traverse(m => { if (m.isMesh) m.castShadow = true }); return { g, a, b, arrow, hum: 0, t: 0, v: new T.Vector3() }
 }
 
+/** someone wearing what someone else was: their figure, brought down to a person's height, with nothing in its hands */
+export const garbed = o => { const n = o.who && got('who/' + o.who) ? o.who : 'hero', p = got('who/' + n), b = new Human(n, { ...o, sc: 1 / (p.info.s || 1), gs: 1, bare: n !== 'hero', calm: 1 }); b.who = n; return b }
+
 export class Human extends Body {
   /** o: stance, cls weapon class, gear {R,L}, blade [from,to], bladeL, twd, cloth */
   constructor(name, o) {
-    super(name); this.o = o; let info = this.info
+    super(name, 'who', o); this.o = o; let info = this.info
     if (info.kind === 'baked') { info = this.info = { ...describe({ ...this.P, bones: this.P.bones.map(b => ({ ...b, name: rename[b.name] || b.name })) }, o.fit) }; this.baked = this.P.bakes }
     const bones = this.P.bones.map(b => ({ ...b, name: rename[b.name] || b.name, parent: rename[b.parent] || b.parent })); if (this.baked) for (const [k, n] of Object.entries(rename)) if (this.S.bones.has(k)) this.S.bones.set(n, this.S.bones.get(k))
-    this.link(new Hum(bones, info), 'hips'); const known = /^(hips|spine|chest|neck|head|clav.|arm.|fore.|hand.|thigh.|shin.|foot.|toe.|thumb.|fing.|finb.)$/; this.sk.more = new Set(bones.filter(b => !known.test(b.name)).map(b => b.name)); this.legs = this.sk.legs; this.k = info.s || 1
+    this.link(new Hum(bones, info), 'hips'); const known = /^(hips|spine|chest|neck|head|clav.|arm.|fore.|hand.|thigh.|shin.|foot.|toe.|thumb.|fing.|finb.)$/; this.sk.more = new Set(bones.filter(b => !known.test(b.name)).map(b => b.name)); this.legs = this.sk.legs; this.k = (info.s || 1) * this.sc
     this.out = P.buf(); this.cur = P.buf(); this.from = P.buf(); this.act = P.buf(); this.spec = P.view(this.out, { lm: 'LW', twd: o.twd ?? -.28 }); this.u = Math.random(); this.fade = 1; this.t = Math.random() * 20; this.gk = 0; this.items = {}; this.arm(o); this.cloth = []
-    const ch = n => bones.filter(b => new RegExp('^' + n + '\\d').test(b.name)).map(b => b.name); const c = ch('cape'), s = ch('skirt'); if (c.length) this.cloth.push(new Cloth(this.sk, c, { back: this.baked ? .10 : .05, stiff: .02, wind: 1.3, open: 100, ...o.cape })); if (s.length) this.cloth.push(new Cloth(this.sk, s, { stiff: .10, wind: .7, open: 34 })); const l = ch('loin'), n = ch('chain'); if (l.length > 1) this.cloth.push(new Cloth(this.sk, l, { stiff: .14, wind: .6, open: 40 })); if (n.length > 1) this.cloth.push(new Cloth(this.sk, n, { stiff: .02, wind: .2, open: 90 }))
+    const ch = n => bones.filter(b => new RegExp('^' + n + '\\d').test(b.name)).map(b => b.name); const c = ch('cape'), s = ch('skirt'); const sc = this.sc; if (c.length) this.cloth.push(new Cloth(this.sk, c, { sc, back: this.baked ? .10 : .05, stiff: .02, wind: 1.3, open: 100, ...o.cape })); if (s.length) this.cloth.push(new Cloth(this.sk, s, { sc, stiff: .10, wind: .7, open: 34 })); const l = ch('loin'), n = ch('chain'); if (l.length > 1) this.cloth.push(new Cloth(this.sk, l, { sc, stiff: .14, wind: .6, open: 40 })); if (n.length > 1) this.cloth.push(new Cloth(this.sk, n, { sc, stiff: .02, wind: .2, open: 90 }))
     this.wings = bones.some(b => b.name === 'wing1L')
   }
   /** change what is held */
   arm(o) {
-    Object.assign(this.o, o); const st = this.st = this.o.stance; this.ps = M.stance(st); this.spec.twd = this.o.twd ?? -.28; for (const it of Object.values(this.items)) it.root.removeFromParent(); this.items = {}
-    for (const [H, n] of Object.entries(this.o.gear || {})) { if (!n) continue; const S = model('gear/' + n, 'who', true), hand = H === 'R' ? 'R' : 'L', g = this.info.grip[H === 'L' && this.o.stance !== 'shield' ? 'LW' : H] || this.info.grip[hand]; S.root.position.set(...v.sub(g.p, this.sk.H['hand' + hand])); S.root.quaternion.set(...g.q); this.S.bones.get('hand' + hand).add(S.root); this.items[H] = S; for (const m of S.mats) if (!this.U.includes(m.userData.U)) this.U.push(m.userData.U) }
+    Object.assign(this.o, o); const st = this.st = this.o.stance; this.ps = M.stance(st); this.spec.twd = this.o.twd ?? -.28; for (const it of Object.values(this.items)) it.root.removeFromParent(); this.items = {}; this.gk1 = this.o.gear ? (this.o.gs ?? this.sc) / this.sc : 1; this.spec.twd *= this.gk1
+    for (const [H, n] of Object.entries(this.o.gear || {})) { if (!n) continue; const S = model('gear/' + n, 'who', true), hand = H === 'R' ? 'R' : 'L', g = this.info.grip[H === 'L' && this.o.stance !== 'shield' && !this.o.hasShield ? 'LW' : H] || this.info.grip[hand]; S.root.position.set(...v.sub(g.p, this.sk.H['hand' + hand])); S.root.quaternion.set(...g.q); if (this.gk1 !== 1) S.root.scale.setScalar(this.gk1); this.S.bones.get('hand' + hand).add(S.root); this.items[H] = S; for (const m of S.mats) if (!this.U.includes(m.userData.U)) this.U.push(m.userData.U) }
     this.spec.lm = st === 'shield' || this.o.hasShield ? 'L' : 'LW'; this.str = null; if (this.o.gear?.L === 'longbow') { this.str = bowstring(); this.items.L.root.add(this.str.g) }
   }
   /** the string follows the fingers, then sings; an arrow lies on it while it is drawn */
@@ -98,7 +120,7 @@ export class Human extends Body {
     for (const [m, y] of [[S.a, .808], [S.b, -.808]]) { const d = v.sub(p, [0, y, rest[2]]), l = v.len(d); m.position.set(d[0] / 2, y + d[1] / 2, rest[2] + d[2] / 2); m.quaternion.setFromUnitVectors(UP, S.v.set(d[0] / l, d[1] / l, d[2] / l)); m.scale.set(1, l, 1) }
     S.arrow.visible = !!on; if (on) { const d = v.norm(v.sub([.012, .055, .03], p)); S.arrow.position.set(...p); S.arrow.quaternion.setFromUnitVectors(FORE, S.v.set(...d)) }
   }
-  flask(on, S) { if (on === !!this.fk) return; if (this.items.R) this.items.R.root.visible = !on; if (on && S) { const g = this.info.grip.R; S.root.position.set(...v.add(v.sub(g.p, this.sk.H.handR), spin(g.q, [0, -.1, 0]))); S.root.quaternion.set(...g.q); this.S.bones.get('handR').add(S.root); this.fk = S } else { this.fk?.root.removeFromParent(); this.fk = null } }
+  flask(on, S) { if (on === !!this.fk) return; if (this.items.R) this.items.R.root.visible = !on; if (on && S) { const g = this.info.grip.R; S.root.position.set(...v.add(v.sub(g.p, this.sk.H.handR), spin(g.q, [0, -.1, 0]))); S.root.quaternion.set(...g.q); S.root.scale.setScalar(1 / this.sc); this.S.bones.get('handR').add(S.root); this.fk = S } else { this.fk?.root.removeFromParent(); this.fk = null } }
   cut(d = .12) { this.from.set(this.cur); this.fade = 0; this.fd = d; if (this.lastR) { this.fromR = this.lastR.map(q => q.slice()); this.fromRoot = this.lastRoot.slice() } }
   update(a, dt) {
     this.t += dt; this.frame(a); this.springs(dt); const s = this.k * (this.o.pace || 1), sp = Math.hypot(a.mv[0], a.mv[1]) / s, ang = Math.atan2(a.mv[0], a.mv[1]); this.sp = damp(this.sp || 0, sp, 11, dt); const d = angle(this.sa || 0, ang); if (sp > .1) this.sa = (this.sa || 0) + (Math.abs(d) > 2.2 ? d : d * (1 - Math.exp(-13 * dt)))
@@ -132,7 +154,7 @@ export class Human extends Body {
     const S = h.off ? 'L' : 'R', bl = (h.off ? this.o.bladeL : this.o.blade) || [.1, .9]; let g, q, o
     if (S === 'R' && sk.by.has('weapon')) { const i = sk.by.get('weapon'); o = sk.P[i]; q = sk.A[i] } else { const hi = sk.by.get('hand' + S), gr = S === 'L' ? I.grip[this.spec.lm] || I.grip.L : I.grip.R; q = mul(sk.A[hi], gr.q); o = v.add(sk.P[hi], spin(sk.A[hi], v.sub(gr.p, sk.H['hand' + S]))) }
     if (h.off && this.o.hasShield) { const c = this.to(v.add(o, spin(q, [0, 0, .1]))); return [this.to(v.add(o, spin(q, [0, -.3 * this.k, .1]))), this.to(v.add(o, spin(q, [0, .3 * this.k, .1])))] }
-    return [this.to(v.add(o, spin(q, [0, bl[0], bl[2] || 0]))), this.to(v.add(o, spin(q, [0, bl[1], bl[3] || 0])))]
+    const gk = this.o.gear?.[S] ? this.gk1 : 1; return [this.to(v.add(o, spin(q, [0, bl[0] * gk, (bl[2] || 0) * gk]))), this.to(v.add(o, spin(q, [0, bl[1] * gk, (bl[3] || 0) * gk])))]
   }
   hand(S) { return this.to(this.sk.P[this.sk.by.get('hand' + S)]) } head() { return this.world('head') } mid() { return this.world('chest') }
   /** where it can be hurt: capsules [a, b, radius, multiplier] */
@@ -141,7 +163,7 @@ export class Human extends Body {
 
 // ---- dragons
 export class Dragon extends Body {
-  constructor(name, o) { super(name); this.o = o; this.link(new Drake(this.P.bones, this.info), 'body'); this.k = 1.25; this.t = Math.random() * 9; this.u = 0; this.pose = { ...REST_D }; this.fade = 1; this.legs = true; this.big = true }
+  constructor(name, o) { super(name, 'who', o); this.o = o; this.link(new Drake(this.P.bones, this.info), 'body'); this.k = 1.25; this.t = Math.random() * 9; this.u = 0; this.pose = { ...REST_D }; this.fade = 1; this.legs = true; this.big = true }
   arm() { } flask() { } cut(d = .3) { this.fromR = this.sk.R.map(q => [...q]); this.fromRoot = [...this.sk.root]; this.fade = 0; this.fd = Math.max(d, .22) }
   update(a, dt) {
     this.t += dt; this.frame(a); this.springs(dt); const sp = Math.hypot(a.mv[0], a.mv[1]); this.sp = damp(this.sp || 0, sp, 6, dt); const go = clamp(this.sp / 1.2), dirn = sp > .1 ? [a.mv[0] / sp, 0, a.mv[1] / sp] : this.dn || [0, 0, 1]; this.dn = dirn; const u0 = this.u; this.u += this.sp / 2.6 * dt + Math.abs(a.dyaw || 0) * .16 * dt; if (Math.floor(u0 * 2) !== Math.floor(this.u * 2) && (go > .3)) a.footfall?.(3, 1)
@@ -166,7 +188,7 @@ function blendD(a, b, k) {
 
 // ---- figures that only have their own clips
 export class Baked extends Body {
-  constructor(name, o) { super(name); this.o = o; this.k = 1; this.clip = o.idle; this.t = Math.random() * 3; this.fade = 1; this.names = this.P.bones.map(b => b.name); this.heads = Object.fromEntries(this.P.bones.map(b => [b.name, b.head])); this.list = this.names.map(n => this.S.bones.get(n)); this.v3 = new T.Vector3() }
+  constructor(name, o) { super(name, 'who', o); this.o = o; this.k = this.sc; this.clip = o.idle; this.t = Math.random() * 3; this.fade = 1; this.names = this.P.bones.map(b => b.name); this.heads = Object.fromEntries(this.P.bones.map(b => [b.name, b.head])); this.list = this.names.map(n => this.S.bones.get(n)); this.v3 = new T.Vector3() }
   arm() { } flask() { } cut(d = .15) { this.snap = this.list.map(b => [b.quaternion.clone(), b.position.clone(), b.scale.clone()]); this.fade = 0; this.fd = d }
   update(a, dt) {
     this.frame(a); this.springs(dt); const sp = Math.hypot(a.mv[0], a.mv[1]), act = a.act, want = act ? act.m.bake : sp > .15 ? this.o.walk : a.asleep ? this.o.sleep : this.o.idle; if (want !== this.clip) { this.cut(act ? .1 : .2); this.clip = want; this.t = 0 } const c = this.P.bakes[want]; this.t += dt * (act ? 0 : sp > .15 ? sp / this.o.stride : 1)
@@ -177,5 +199,5 @@ export class Baked extends Body {
   }
   world(n) { return this.S.bones.get(n).getWorldPosition(this.v3).toArray() }
   blade(h) { return [this.world(h.bone || 'maw'), this.world(h.to || 'pinchL')] } head() { return this.world('eyeL') } mid() { return v.add(this.to([0, .55, 0]), [0, 0, 0]) } hand(S) { return this.world('pinch' + S) }
-  hurt() { return [[this.to([-.35, .5, 0]), this.to([.35, .5, 0]), .55, 1]] }
+  hurt() { return [[this.to([-.35, .5, 0]), this.to([.35, .5, 0]), .55 * this.sc, 1]] }
 }

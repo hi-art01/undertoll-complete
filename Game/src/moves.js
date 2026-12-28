@@ -63,19 +63,22 @@ export const STANCE = {
   lantern: { ...F, d: [0, -.02, 0], h: [0, -18, 0], c: [0, -4, 0], w: [-.40, .88, .18, -.16, -.70, .70], ax: [1, 0, 0], l: [.42, 1.28, .30, 0, .1, 1], ...LOOKF },
   anchor: { L: [.22, .16, 0, 0, 16], R: [-.22, -.18, 0, 0, -30], d: [0, -.04, 0], h: [3, -12, 0], b: [4, 0, 0], c: [6, -4, 0], w: [-.42, .92, .16, -.10, .72, -.70], e: [0, .7, .7], l: [.42, .92, .14, 0, -.2, 1], gL: .4, ...LOOKF },
 }
+// one blade in two hands, and the long curved kind that is never held any other way
+STANCE.two = { ...STANCE.great, h: [2, -24, 0], w: [-.18, .98, .28, .10, .56, .82] }; STANCE.uchi = { ...STANCE.great, h: [3, -40, 0], c: [5, -12, 0], d: [0, -.09, 0], w: [-.24, .92, .16, -.16, -.06, -.98], e: [-.2, 1, 0] }; STANCE.lance = { ...STANCE.shield, w: [-.34, 1.02, .10, .04, .26, .96] }
 // arms when running
 const CARRY = {
   shield: { ...STANCE.shield, w: [-.42, .90, -.02, -.22, .18, -.95], ax: [1, 0, 0], s: [.32, 1.08, .20, .8, 0, .6] }, sword: { ...STANCE.sword, w: [-.42, .90, -.02, -.22, .18, -.95], ax: [1, 0, 0] },
   great: { ...STANCE.great, tw: 0, w: [-.34, 1.08, .04, -.18, .62, -.76], e: [-.2, .6, .7], l: [.30, .96, .16, 0, 0, 1] }, colossal: { ...STANCE.colossal, tw: .0, w: [-.30, 1.20, .10, -.24, .62, -.74], l: [.32, .98, .16, 0, 0, 1] },
   pole: { ...STANCE.pole, tw: 0, w: [-.38, .94, .02, -.08, .20, .97], l: [.32, .96, .16, 0, 0, 1] },
 }
+CARRY.two = { ...STANCE.two, tw: 0, w: [-.40, .92, 0, -.20, .30, -.93], e: [-.2, .8, .5] }; CARRY.uchi = { ...STANCE.uchi, tw: 0, w: [-.36, .86, .02, -.14, .02, -.99], e: [-.2, 1, 0] }; CARRY.twin = { ...STANCE.twin, w: [-.44, .92, -.06, -.30, -.12, -.95], l: [.44, .92, -.06, .30, -.12, -.95] }; CARRY.lance = { ...CARRY.shield, w: [-.40, .98, .02, -.04, .55, .83] }
 // shields, parries and guards held over whatever the legs are doing
 export const GUARD = {
   shield: { ...STANCE.shield, h: [4, -26, 0], b: [4, -6, 0], c: [6, -10, 0], d: [0, -.09, 0], s: [.10, 1.26, .46, .10, .02, 1], w: [-.38, 1.02, .02, -.05, .42, .9] },
   sword: { ...STANCE.sword, w: [-.14, 1.24, .46, .82, .56, -.10], e: [.1, 0, 1], l: [.20, 1.16, .42, .5, .3, .6] },
   great: { ...STANCE.great, w: [-.16, 1.06, .44, .52, .84, .10], e: [-.2, 0, 1] }, pole: { ...STANCE.pole, w: [-.14, 1.10, .42, .62, .78, .08], e: [0, 0, 1] }, colossal: { ...STANCE.colossal, w: [-.18, 1.04, .42, .40, .90, .10], e: [-.2, 0, 1] },
 }
-GUARD.staff = { ...STANCE.staff, w: [-.12, 1.14, .44, .52, .85, 0], e: [0, 0, 1] }; GUARD.bow = { ...STANCE.bow, l: [.10, 1.22, .46, .5, .85, 0] }
+GUARD.staff = { ...STANCE.staff, w: [-.12, 1.14, .44, .52, .85, 0], e: [0, 0, 1] }; GUARD.two = { ...STANCE.two, w: [-.16, 1.08, .42, .60, .78, .10], e: [-.2, 0, 1] }; GUARD.uchi = { ...STANCE.uchi, h: [2, -26, 0], w: [-.18, 1.12, .42, .64, .74, .12], e: [-.2, 0, 1] }; GUARD.twin = { ...STANCE.twin, w: [-.13, 1.18, .44, .66, .74, .12], e: [0, 0, 1], l: [.13, 1.18, .50, -.66, .74, .12] }; GUARD.lance = { ...GUARD.shield, w: [-.36, 1.10, .06, .02, .14, .99] }; GUARD.bow = { ...STANCE.bow, l: [.10, 1.22, .46, .5, .85, 0] }
 
 // ---- moves that every fighter shares
 const T = {
@@ -98,6 +101,10 @@ const T = {
   lob: { len: .95, can: .75, throw: .42, bare: 1, up: 1, k: [[0, {}], [.24, { ...F, tw: 0, h: [-4, -30, 0], c: [-8, -34, 0], w: [-.42, 1.62, -.16, 0, 1, 0], d: [0, -.04, -.08] }], [.42, { ...FW, h: [8, 16, 0], c: [12, 26, 0], w: [-.16, 1.52, .56, 0, .6, .8], d: [0, -.10, .10] }], [.55, { w: [-.02, 1.10, .46, 0, 0, 1] }], [.95, {}]] },
   pick: { len: 1.0, can: .8, bare: 1, k: [[0, {}], [.36, { tw: 0, d: [0, -.46, .06], h: [34, 0, 0], b: [18, 0, 0], c: [16, 0, 0], w: [-.14, .34, .52, 0, -.6, 1], L: [.18, .24, 0, 0, 10], R: [-.18, -.24, .05, 34, -10] }], [.60, {}], [1.0, {}]] },
   touch: { len: 1.5, can: 1.2, bare: 1, k: [[0, {}], [.40, { tw: 0, w: [-.10, 1.40, .56, 0, .8, .6], gR: .1, h: [2, 8, 0] }], [1.0, {}], [1.5, {}]] },
+  // things from the belt: eaten, thrown flat, or drawn along the blade
+  eat: { len: 1.0, can: .78, use: .52, walk: .45, up: 1, bare: 1, k: [[0, {}], [.24, { w: [-.14, 1.10, .30, 0, .8, .6], e: [-1, 0, 0], tw: 0, gR: .8 }], [.46, { w: [-.05, 1.46, .20, 0, .6, -.8], e: [-1, 0, 0], n: [6, 0, 0], eR: [-.8, -.3, .1] }], [.66, { w: [-.05, 1.47, .19, 0, .5, -.9], e: [-1, 0, 0], n: [-10, 0, 0] }], [1.0, {}]] },
+  fling: { len: .66, can: .44, throw: .24, up: 1, walk: .6, k: [[0, {}], [.13, { ...F, tw: 0, h: [0, 30, 0], c: [-2, 30, 0], l: [-.10, 1.34, .34, -.6, .2, .6], s: [-.06, 1.30, .36, -.4, 0, .9], gL: .7 }], [.25, { ...FW, h: [4, -14, 0], c: [6, -22, 0], l: [.44, 1.34, .62, .5, 0, .8], s: [.46, 1.30, .60, .6, 0, .8], gL: 0, d: [0, -.08, .08] }], [.66, {}]] },
+  coat: { len: 1.45, can: 1.12, use: .88, coat: [.36, .90], walk: .4, up: 1, k: [[0, {}], [.28, { tw: 0, h: [2, -12, 0], c: [6, 0, 0], n: [12, -6, 0], w: [-.26, 1.16, .40, .84, .42, .20], e: [0, 0, 1], l: [-.02, 1.22, .48, -.4, .3, .8], s: [-.02, 1.24, .50, -.4, .3, .8], gL: .3 }], [.40, {}], [.88, { l: [.40, 1.42, .52, -.2, .4, .8], s: [.40, 1.42, .54, -.2, .4, .8] }], [1.0, { l: [.50, 1.38, .46, .3, .2, .9], s: [.50, 1.38, .46, .3, .2, .9] }], [1.45, {}]] },
   push: { len: 2.6, can: 2.4, bare: 1, k: [[0, {}], [.50, { tw: 0, w: [-.20, 1.34, .52, 0, 1, 0], gR: 0, h: [14, 0, 0], d: [0, -.12, .08], ...FW }], [2.0, { h: [20, 0, 0], d: [0, -.16, .14] }], [2.6, {}]] },
   sit: { len: 1.1, hold: 1, k: [[0, {}], [.55, { tw: 0, d: [0, -.50, 0], h: [16, 0, 0], b: [10, 0, 0], c: [8, 0, 0] }], [1.1, { d: [0, -.60, -.04], h: [4, -6, 0], b: [10, 0, 0], c: [12, 0, 0], n: [6, 0, 0], L: [.17, .30, 0, 0, 10], R: [-.17, -.36, .04, 62, -4], w: [-.36, .52, .30, .1, -.25, 1], s: [.34, .66, .30, .7, 0, .7], look: .8 }]] },
   rise: { len: .9, can: .7, k: [[0, { tw: 0, d: [0, -.60, -.04], h: [4, -6, 0], b: [10, 0, 0], c: [12, 0, 0], L: [.17, .30, 0, 0, 10], R: [-.17, -.36, .04, 62, -4], w: [-.36, .52, .30, .1, -.25, 1] }], [.9, {}]] },
@@ -141,10 +148,32 @@ const W = {
   staff: { l: [{ ...T.zap, spell: 'bolt' }, { ...T.zapB, spell: 'bolt' }, { ...T.zapC, spell: 'bolt' }], h: { ...T.zapUp, spell: 'orb' }, c: { ...T.zapUp, spell: 'rain' }, r: one('lunge', .95, { mv: .9 }), d: { ...T.zapB, spell: 'bolt' }, p: { ...T.plant, spell: 'nova' } },
   bow: { l: [{ ...T.shoot, spell: 'arrow' }, { ...T.shootB, spell: 'arrow' }], h: { ...T.volley, spell: 'pierce' }, c: { ...T.volley, spell: 'fan' }, r: { ...T.shoot, spell: 'arrow' }, d: { ...T.shootB, spell: 'arrow' }, p: { ...T.sky, spell: 'arrows' } },
 }
+// ---- the later arms: knives, needles, long curved blades, pairs, lances, and one blade held in both hands
+const both = m => ({ ...m, hits: m.hits.flatMap(h => [h, { ...h, off: 1, mv: (h.mv || 1) * .55 }]) }), aside = s => ({ ...s, tw: 0, k: s.k.map(([t, p]) => [t, { ...p, s: [.12, 1.24, .46, .12, .02, 1] }]) }), POKE = aside(S.thrust), one0 = s => ({ ...s, tw: 0 })
+Object.assign(W, {
+  dagger: { l: [one('slashA', .66), one('slashB', .64), one('thrust', .66, { mv: 1.1 }), one('rise', .66), one('whirl', .74, { mv: 1.1 })], h: one('lunge', .82, { mv: 1.65 }), c: seq([['slashA', .58, .50, { mv: .75 }], ['slashB', .56, .46, { mv: .75 }], ['lunge', .80, undefined, { mv: 1.7 }]]), r: one('lunge', .80, { mv: 1.3 }), d: one('reap', .66, { mv: 1.1 }) },
+  rapier: { l: [one('thrust', .74), one('lunge', .74, { mv: 1.05 }), one('slashB', .76), one('thrust', .70, { mv: 1.1 }), one('rise', .80)], h: one('lunge', .98, { mv: 1.75, reach: 1.3 }), c: seq([['thrust', .56, .50, { mv: .7 }], ['thrust', .54, .50, { mv: .7 }], ['lunge', .86, undefined, { mv: 1.8, reach: 1.3 }]]), r: one('lunge', .82, { mv: 1.3, reach: 1.3 }), d: one('thrust', .66), q: one(POKE, .80, { mv: .9 }) },
+  uchi: { l: [one('gsB', .78), one('gsA', .80), one('gsUp', .80, { mv: 1.05 }), one('gsB', .74), one('gsC', .84, { mv: 1.25 })], h: one('crash', .98, { mv: 1.75 }), c: seq([['gsUp', .72, .62, { mv: .9 }], ['gsSpin', .74, 1.10, { mv: 1.0 }], ['gsC', .80, undefined, { mv: 1.7 }]]), r: one('gsUp', .78, { mv: 1.25, reach: 1.5 }), d: one('reap', .82) },
+  twin: { l: [both(one('slashA', .78)), both(one('slashB', .76)), both(one('rise', .80)), both(one('whirl', .84, { mv: 1.1 })), both(one('chop', .84, { mv: 1.2 }))], h: both(one('spin', .92, { mv: 1.5 })), c: both(seq([['slashA', .60, .52, { mv: .7 }], ['slashB', .58, .48, { mv: .7 }], ['slashA', .58, .52, { mv: .7 }], ['spin', .86, undefined, { mv: 1.6 }]])), r: both(one('lunge', .84, { mv: 1.2 })), d: both(one('reap', .74)) },
+  two: { l: [one('gsA', .84), one('gsB', .82), one('gsUp', .84, { mv: 1.05 }), one('gsC', .88, { mv: 1.2 })], h: one('crash', 1.02, { mv: 1.85 }), c: seq([['gsSpin', .86, 1.16, { mv: 1.1 }], ['gsC', .86, undefined, { mv: 1.7 }]]), r: one('gsUp', .84, { mv: 1.25, reach: 1.4 }), d: one('reap', .84) },
+  lance: { l: [one('thrust', 1.0), one(one0(S.pokeUp), 1.0), one('slashB', 1.04), one('lunge', 1.0, { mv: 1.2 })], h: one('lunge', 1.18, { mv: 1.9, reach: 1.7 }), c: one({ ...S.lunge, go: [[.22, 0], [.40, .3], [S.lunge.hit[1] + .04, 5.2]] }, 1.30, { mv: 2.4, knock: 1 }), r: one('lunge', 1.02, { mv: 1.5, reach: 1.9 }), d: one('thrust', .88), q: one(POKE, .98, { mv: .95 }) },
+})
+// j: leaping down from a run. g: straight back out of a held guard
+W.two.p ??= W.sword.p
+const HOP = { two: .92, uchi: .90, great: 1.0, pole: .94, lance: 1.02, colossal: 1.08, dagger: .84, rapier: .86, twin: .88, sword: .90, staff: .95 }, BACK = { colossal: ['gsA', .98], great: ['gsUp', .84], two: ['gsUp', .74], uchi: ['gsUp', .70], pole: ['poke', .74], lance: ['thrust', .82], rapier: ['thrust', .60], dagger: ['rise', .60], twin: ['rise', .68], sword: ['rise', .74], staff: ['lunge', .80] }
+for (const c in HOP) { const heavy = /colossal|great|two|uchi/.test(c), pair = c === 'twin' ? both : m => m; W[c].j = pair(one(heavy ? { ...S.leap, tw: 1 } : S.leap, HOP[c], { mv: 1.9, reach: 1.15 }, { ghost: 1 })); W[c].g = pair(one(BACK[c][0], BACK[c][1], { mv: 1.9, poi: 62 })) }
+/** great moves that belong to one weapon rather than to its kind */
+const ARTS = {
+  slip: { ...seq([['whirl', .58, .50, { mv: .8 }], ['lunge', .80, undefined, { mv: 2.3, reach: 1.5 }]], { ghost: 1 }), slip: .42 }, flurryice: { ...seq([['slashA', .56, .50, { mv: .7 }], ['slashB', .54, .46, { mv: .7 }], ['rise', .56, .50, { mv: .8 }], ['whirl', .72, undefined, { mv: 1.3 }]], { ghost: 1 }), frost: 1 },
+  litany: seq([['thrust', .54, .50, { mv: .62 }], ['thrust', .52, .50, { mv: .62 }], ['thrust', .52, .50, { mv: .62 }], ['thrust', .52, .50, { mv: .62 }], ['lunge', .86, undefined, { mv: 1.9, reach: 1.5 }]], { ghost: 1 }), drawn: { ...one({ ...S.gsB, tw: 1 }, .92, { mv: 2.1, reach: 1.6 }, { ghost: 1 }), hush: 1 },
+  waltz: both(seq([['slashA', .58, .52, { mv: .6 }], ['slashB', .56, .48, { mv: .6 }], ['whirl', .66, .60, { mv: .7 }], ['slashA', .56, .52, { mv: .6 }], ['spin', .84, undefined, { mv: 1.4 }]], { ghost: 1 })), winnow: { ...seq([['spin', .84, .74, { mv: 1.0 }], ['spin', .82, undefined, { mv: 1.4 }]], { ghost: 1 }), wind: 1 },
+  joust: { ...T.charge, len: 2.1, can: 1.6, hits: [{ t: [.50, 1.34], mv: 2.2, knock: 1, pierce: 1, heavy: 1, rad: .18 }], go: [[.46, 0], [1.34, 9.0]], ghost: 1 }, hook: { ...seq([['gsB', 1.0, .78, { mv: .8 }], ['gsA', .92, .74, { mv: 1.2 }], ['crash', 1.0, undefined, { mv: 1.9 }]], { ghost: 1 }), hook: 1 },
+  verdict: { ...T.plant, spell: 'verdict' }, knell: { ...one('gsC', 1.30, { mv: 2.0, knock: 1 }, { ghost: 1 }), knell: 1 }, grudges: { ...T.zapUp, spell: 'grudges' },
+}
 for (const k in W) { W[k].l = W[k].l.map(m => ({ ...m })) }
 
 // ---- compile everything against its standing pose
-const HEFT = { sword: 30, shield: 30, twin: 31, staff: 26, pole: 25, caster: 24, reaper: 24, lantern: 24, great: 22, brute: 21, shamble: 20, colossal: 17, anchor: 16 }
+const HEFT = { two: 26, uchi: 27, lance: 24, sword: 30, shield: 30, twin: 31, staff: 26, pole: 25, caster: 24, reaper: 24, lantern: 24, great: 22, brute: 21, shamble: 20, colossal: 17, anchor: 16 }
 let ns = ''; export const scope = s => { ns = s }
 const done = new Map(), compile = (st, name, m) => {
   const key = ns + st + '/' + name; if (done.has(key)) return done.get(key); const base = STANCE[st], ts = [], as = []; let cur = { ...base }
@@ -161,7 +190,8 @@ const done = new Map(), compile = (st, name, m) => {
 }
 export const stance = st => (done.get('S' + st) || (done.set('S' + st, { st: enc(STANCE[st]), run: enc(CARRY[st] || STANCE[st]), guard: GUARD[st] ? enc(GUARD[st]) : null }), done.get('S' + st)))
 export const move = (st, name) => compile(st, name, T[name])
-export const weapon = (cls, st) => { const k = 'W' + cls + st; if (done.has(k)) return done.get(k); const w = W[cls], o = { l: w.l.map((m, i) => compile(st, cls + 'l' + i, m)) }; for (const x of ['h', 'c', 'r', 'd', 'p']) o[x] = compile(st, cls + x, w[x]); done.set(k, o); return o }
+export const weapon = (cls, st) => { const k = 'W' + cls + st; if (done.has(k)) return done.get(k); const w = W[cls], o = { l: w.l.map((m, i) => compile(st, cls + 'l' + i, m)) }; for (const x of ['h', 'c', 'r', 'd', 'p', 'j', 'g', 'q']) if (w[x]) o[x] = compile(st, cls + x, w[x]); done.set(k, o); return o }
+export const art = (st, name) => compile(st, 'art' + name, ARTS[name])
 /** bosses build their own combinations from the same strokes */
 export const combo = (st, name, parts, o) => { const s = seq(parts, o); if (typeof s.ev === 'function') s.ev = s.ev(s); return compile(st, name, s) }
 export const custom = (st, name, base, o) => compile(st, name, { ...T[base], ...o })

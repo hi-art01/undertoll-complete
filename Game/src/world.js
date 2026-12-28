@@ -19,14 +19,14 @@ const HARD = {
 const LAYERS = { stone: 2, rock: 3, wood: 5 }
 
 export class World {
-  constructor(E, fx, au) { this.E = E; this.fx = fx; this.au = au; this.root = new T.Group(); this.solid = new Solid(); this.lamps = []; this.anim = []; this.flames = []; this.uses = []; this.foes = []; this.bosses = []; this.lanterns = {} }
+  constructor(E, fx, au) { this.E = E; this.fx = fx; this.au = au; this.root = new T.Group(); this.solid = new Solid(); this.lamps = []; this.anim = []; this.flames = []; this.uses = []; this.foes = []; this.bosses = []; this.veils = []; this.lanterns = {} }
   /** names of every model a place needs */
   static needs(L) { const s = new Set(['world/kit', 'world/lantern', 'world/flask', ...(L.arena ? [] : ['world/archgate'])]); for (const n of L.uses || []) s.add('world/' + n); for (const p of L.patches || []) { s.add('maps/' + p.map); for (const [k] of p.grove || []) s.add('world/' + k) } for (const n of L.load || []) s.add(n); for (const k of L.cast || []) for (const n of CAST[k]?.load || ['who/' + k]) s.add(n); return [...s] }
   async load(L, step = () => { }) {
     this.L = L; const need = World.needs(L); let k = 0; await Promise.all([...need.map(n => pak(n).then(() => step(++k / (need.length + 2)))), ...(L.patches || []).map(async p => { p.data = await Patch.load(`assets/maps/${p.map}.nav`) })]); this.build(L); step(1); return this
   }
   build(L) {
-    const E = this.E, root = this.root; E.scene.add(root); this.inst = new Map(); this.uses = []; this.flames = []; this.lamps = []; this.foes = []; this.bosses = []; this.lanterns = {}; this.anim = []; this.rnd = rng(L.seed || 7); this.marks = {}; this.triggers = []
+    const E = this.E, root = this.root; E.scene.add(root); this.inst = new Map(); this.uses = []; this.flames = []; this.lamps = []; this.foes = []; this.bosses = []; this.lanterns = {}; this.veils = []; this.anim = []; this.rnd = rng(L.seed || 7); this.marks = {}; this.triggers = []
     // ---- ground
     const S = this.solid; if (L.nodes) this.ground(L); S.water = L.water ?? NO
     for (const p of L.patches || []) { const m = model('maps/' + p.map, 'prop'); m.root.position.set(p.x || 0, p.y || 0, p.z || 0); m.root.rotation.y = p.yaw || 0; root.add(m.root); S.patches.push(p.P = new Patch(p.data, p)) }
@@ -63,7 +63,7 @@ export class World {
     if (o.solid !== false) this.wall(name, x, z, yaw, Array.isArray(s) ? Math.max(s[0], s[2]) : s, y); return y
   }
   /** wide pieces stand on the lowest ground under them, so no edge hangs in the air */
-  foot(name, x, z, s) { const r = { tower: 2.2, rampart: 2.4, rib: .5, crystals: .7, frost: .7, tollglass: .7 }[name]; let y = this.y(x, z); if (r) for (let i = 0; i < 8; i++) { const q = this.y(x + Math.sin(i * TAU / 8) * r * s, z + Math.cos(i * TAU / 8) * r * s); if (q !== NO && q > y - 6) y = Math.min(y, q) } return y }
+  foot(name, x, z, s) { const r = { tower: 2.2, rampart: 2.4, rib: .5, crystals: .7, frost: .7, tollglass: .7, cottage: 2.4, windmill: 2 }[name]; let y = this.y(x, z); if (r) for (let i = 0; i < 8; i++) { const q = this.y(x + Math.sin(i * TAU / 8) * r * s, z + Math.cos(i * TAU / 8) * r * s); if (q !== NO && q > y - 6) y = Math.min(y, q) } return y }
   wall(name, x, z, yaw, s, y) { const h = HARD[name]; if (!h) return; const S = this.solid; if (h[0] === 'r') S.round(x, z, h[1] * s, y - 6, h[2] ? y + h[2] * s : 99, { low: !!h[2] && h[2] * s < 1.4 }); else if (h[0] === 'b') S.box(x, z, h[1] * s, h[2] * s, yaw, y - 6, h[3] ? y + h[3] * s : 99, { low: !!h[3] && h[3] * s < 1.4 }); else for (const e of [-1, 1]) S.round(x + Math.cos(yaw) * h[1] * s * e, z - Math.sin(yaw) * h[1] * s * e, h[2] * s, y - 6, 99) }
   /** a wall along a line of points, standing on the lowest ground under each piece: what keeps you from walking around a fog door */
   bar(P, kinds = ['walla', 'wallb'], h = 1) {
@@ -106,9 +106,11 @@ export class World {
   note(x, z, text, o = {}) { const y = this.put(o.prop || 'epitaph', x, z, o.yaw || 0, { s: o.s || .8 }); const U = { kind: 'note', p: [x, y, z], r: 2, text, label: () => 'Read' }; this.uses.push(U); return U }
   /** a barred way that opens from one side and stays open */
   door(id, x, z, yaw = 0, o = {}) { const y = this.y(x, z), K = got('world/kit'), i = K.meshes.findIndex(m => m.name === 'door'), g = new T.Group(), m = new T.Mesh(K.geos[i], this.mat('wood')); m.castShadow = m.receiveShadow = true; m.position.x = 2; g.add(m); g.position.set(x - Math.cos(yaw) * 2, y, z + Math.sin(yaw) * 2); g.rotation.y = yaw; this.root.add(g); this.put('pillar', x - Math.cos(yaw) * 2.7, z + Math.sin(yaw) * 2.7, 0, { s: .95 }); this.put('pillar', x + Math.cos(yaw) * 2.7, z - Math.sin(yaw) * 2.7, 1, { s: .95 }); const c = this.solid.box(x, z, 2.1, .25, yaw, y - 3, 99), U = { kind: 'door', id, p: [x, y, z], r: 2.4, label: () => { const s = this.side(U, this.me?.p || U.p); return s > 0 ? 'Lift the bar' : 'Barred from the other side' }, can: a => this.side(U, a.p) > 0, yaw, k: 0, set: on => { U.done = on; c.on = !on } }; this.uses.push(U); this.anim.push(dt => { U.k = clamp(U.k + (U.done ? dt * .7 : -dt * 4)); g.rotation.y = yaw - 1.9 * U.k * U.k * (3 - 2 * U.k) }); return U }
+  /** a wall that was never there. a blow or a roll shows it up */
+  veil(id, x, z, yaw = 0, o = {}) { const n = o.kind || 'walla', s = o.s || 1, m = this.thingKit(n, x, z, { yaw, s, up: o.up || 0 }), w = HARD[n][1] * s, c = this.solid.box(x, z, w, .5 * s, yaw, m.position.y - 6, 99), U = { kind: 'veil', id, p: m.position.toArray(), yaw, w, r: 0, label: () => '', off: () => true, set: on => { U.done = on; c.on = !on; m.visible = !on } }; this.uses.push(U); this.veils.push(U); return U }
   side(U, p) { return (p[0] - U.p[0]) * Math.sin(U.yaw) + (p[2] - U.p[2]) * Math.cos(U.yaw) }
   /** a doorway of fog that leads somewhere else */
-  gate(to, x, z, yaw, o = {}) { const y = this.y(x, z); if (o.arch !== false) this.put('archgate', x, z, yaw); const f = this.fx.gate([x, y, z], yaw, o.w || 4.2, o.h || 4.6, o.c || this.L.fogC || '#bfe8e4'), U = { kind: 'gate', to, at: o.at, need: o.need, p: [x, y, z], r: 2.6, label: () => o.label || 'Pass through the fog', f, yaw }; f.removeFromParent(); this.root.add(f); this.lamp([x, y + 2, z], o.c || '#a8e0dc', 14, 9, .1); this.solid.box(x, z, (o.w || 4.2) / 2, .2, yaw, y - 3, 99); this.uses.push(U); return U }
+  gate(to, x, z, yaw, o = {}) { const y = this.y(x, z); if (o.arch !== false) this.put('archgate', x, z, yaw); const f = this.fx.gate([x, y, z], yaw, o.w || 4.2, o.h || 4.6, o.c || this.L.fogC || '#bfe8e4'), U = { kind: 'gate', to, at: o.at, need: o.need, no: o.no, p: [x, y, z], r: 2.6, label: () => o.label || 'Pass through the fog', f, yaw }; f.removeFromParent(); this.root.add(f); this.lamp([x, y + 2, z], o.c || '#a8e0dc', 14, 9, .1); this.solid.box(x, z, (o.w || 4.2) / 2, .2, yaw, y - 3, 99); this.uses.push(U); return U }
   foe(key, x, z, yaw = 0, o = {}) { const y = this.y(x, z); this.foes.push({ id: 'f' + this.foes.length, key, p: [x, y, z], yaw, ...o }); return this }
   boss(id, o) { const b = { id, on: false, down: false, ...o }; if (o.back) { const [x, z, yaw, w] = o.back, y = this.y(x, z); b.f2 = this.fx.gate([x, y, z], yaw, w, 5, this.L.fogC || '#cfe4e0'); b.f2.removeFromParent(); this.root.add(b.f2); b.c2 = this.solid.box(x, z, w / 2, .25, yaw, y - 4, 99); this.uses.push({ kind: 'bossgate', b, p: [x, y, z], yaw, c: b.c2, r: w / 2 + .6, label: () => 'Pass through the fog', off: () => b.down || !b.c2.on }) } b.p = [o.x, this.y(o.x, o.z), o.z]; if (o.gate) { const [x, z, yaw, w] = o.gate, y = this.y(x, z); b.f = this.fx.gate([x, y, z], yaw, w || 5, o.gh || 5, this.L.fogC || '#cfe4e0'); b.f.removeFromParent(); this.root.add(b.f); b.c = this.solid.box(x, z, (w || 5) / 2, .25, yaw, y - 4, 99); b.g = [x, y, z]; b.gy = yaw; const U = b.U = { kind: 'bossgate', b, p: b.g, yaw, c: b.c, r: (w || 5) / 2 + .6, label: () => 'Pass through the fog', off: () => b.down || !b.c.on }; this.uses.push(U); this.lamp([x, y + 2, z], '#a8dcd8', 12, 9, .1) } this.bosses.push(b); return b }
   /** every spot you can walk to from the middle of a boss's arena while its fog is shut, metre by metre */
@@ -124,7 +126,7 @@ export class World {
   step(dt, me) {
     this.me = me; for (const f of this.anim) f(dt); if (this.meU) this.meU.value.set(...me.p); const cp = this.E.cam.position; if (this.grassL) for (const g of this.grassL) g.q.visible = Math.hypot(g.x - cp.x, g.z - cp.z) < 46; for (const b of this.bosses) if (b.f) { const u = b.f.material.uniforms.uO; u.value += ((b.down ? 0 : 1) - u.value) * Math.min(1, dt * 1.5); b.f.visible = u.value > .02; if (b.f2) { b.f2.material.uniforms.uO.value = u.value; b.f2.visible = b.f.visible } } this.L.step?.(this, dt, me)
   }
-  dispose() { this.root.removeFromParent(); this.root.traverse(m => { if (m.isInstancedMesh) m.dispose(); else if (m.isMesh && m.geometry && (m.geometry.attributes.blend || m.geometry.attributes.aP)) m.geometry.dispose() }); for (const l of this.lamps) this.E.lamps.delete(l); this.fm?.removeFromParent(); this.hmap?.dispose(); this.fx.air(null) }
+  dispose() { this.root.removeFromParent(); this.root.traverse(m => { if (m.isInstancedMesh) m.dispose(); m.geometry?.dispose(); m.skeleton?.dispose() }); for (const l of this.lamps) this.E.lamps.delete(l); this.fm?.removeFromParent(); this.fm?.geometry.dispose(); this.fm?.material.dispose(); this.hmap?.dispose(); this.fx.air(null) }
 }
 import { FOG_UNIFORMS, FOG_GLSL } from './look.js'
 const GU = () => ({ ...FOG_UNIFORMS }), GF = () => FOG_GLSL

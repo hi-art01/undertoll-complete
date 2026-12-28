@@ -1,4 +1,4 @@
-UNDERTOLL: THE GAME, THE MODEL VIEWER AND EVERY MODEL
+UNDERTOLL 2.0: THE GAME, THE MODEL VIEWER AND EVERY MODEL
 
 
 START HERE
@@ -20,14 +20,31 @@ You can move this whole folder anywhere, or copy it to a USB stick. Keep the
 "Game" and "Model Viewer" folders next to the start files.
 
 
+NEW IN 2.0
+
+  Three new lands, seven new bosses and nine new kinds of foe
+  Thirteen new weapons, two new shields and twelve new charms
+  Clothes to wear, thirteen sets, and how much you carry changes how you roll
+  Fourteen Rites (spells), nine tempers, and a belt of things to throw and use
+  Holding a weapon in both hands
+  Five new ways to begin, nine in all
+  Five people to meet, who trade, teach and need things from you
+  Four oaths to swear, and what the bosses leave behind to turn into arms
+  Kindling: more health, until those who smell it come looking for you
+  Walls that are not there, words scratched on the ground, four new memories
+  The Far Road: sixteen bosses in a row
+
+Journeys begun before 2.0 carry on where they were.
+
+
 THE GAME
 
 A bell once rang every dusk to bring the boats home. One foggy evening nobody
 rang it, and the king's daughter was on the last ferry. He had it rung again and
 would not let it stop, and everyone the sea had ever taken came walking back.
-That was sixty years ago. You wake on the sand and follow the drowned road
-through five lands, each guarded by at least one boss, down to the bell. Foes
-and bosses pay you Tolls.
+That was sixty years ago. You wake on the sand and follow the drowned road down
+to the bell, through five lands, each guarded by at least one boss. Three more
+lands lie off the road, for anyone who looks. Foes and bosses pay you Tolls.
 
 Lanterns are your checkpoints. Light one and you wake there whenever you fall,
 and when you come back another day. Rest at it to heal, refill your flask and
@@ -43,13 +60,20 @@ open in any order. Put out all three fires and the last gate opens. At the
 bottom you decide what becomes of the bell: there are two endings. After either
 you can begin again, stronger, against stronger foes.
 
+The other three lands are never needed. Copperbrook is down the steps beside the
+Forecourt, and easy to reach early. The Weeping Fen is past Gallowmere. The last
+one opens from the beach where you woke, once the Drowned Gate is open, and the
+hardest fight in the game is at the far end of it.
+
   W A S D, mouse   walk, look            Q            fix your eyes on a foe
   Left click       light attack          R            drink from the flask
   Right click      heavy, hold to charge F            weapon skill
   Space            roll, hold to run     C            parry
   Shift            guard                 V            kick
-  E                use, open, talk       G            throw a Fire Urn
-  X                swap weapon           Tab, Escape  gear and settings
+  E                use, open, talk       G            use what is on your belt
+  X                swap weapon           T            next thing on the belt
+  1                sing a Rite           Z            next Rite
+  2                hold in both hands    Tab, Escape  gear and settings
 
 With your eyes fixed on a foe, flick the mouse to pick another one, or push it
 gently to look past the one you have. With no foe near, Q turns the view to
@@ -62,17 +86,37 @@ still, heals you a little and gives back your breath. A quick tap of Shift works
 too, but never as well. Arrows and bolts go back to whoever sent them. Shapes on
 the ground cannot be parried.
 
+WEIGHT. Arms and clothes weigh something. Travel light and you roll far and
+quickly. Load up and you roll short and slow, but blows move you less. The bar
+at the top of the Gear page shows where you stand, and Endurance lets you carry
+more.
+
+RITES cost Resolve, which you gather by landing blows. Rest at a Lantern to
+choose which ones you keep in mind.
+
+KINDLING, burned from your belt, gives you a fifth more health until you fall.
+It also lets others find you, and not all of them are friendly.
+
+COMPANIONS. If you have met a boss before, press B at its fog door to call one.
+While you are Kindled you can call one at any fog door, the first time too.
+
+THE GREEN WATER in the Weeping Fen is poisonous. Do not stand in it for long.
+
+PEOPLE. There are five to find, each in a different land. Most of them move to
+the Forecourt once you have met. Go back and talk to them as the story goes on.
+What you say to one of them matters. When a boss leaves something behind, show
+it to Maren.
+
 THE STORY. Scenes play when you first reach a land, meet a boss or put out a
-fire. In a scene, E goes to the next line, and holding E skips the rest. Twelve
-memories of the abbey are hidden along the road, two or so in each land: look
+fire. In a scene, E goes to the next line, and holding E skips the rest. Sixteen
+memories of the abbey are hidden along the way, two or so in each land: look
 for pale figures, and stand by them to listen. What you hear is kept in the
 Journal, under Tab, and some of it changes what people have to say to you.
 
-Every boss fights in three stages. The marks on its health bar show where it
-changes, and it learns new attacks each time.
+Every boss fights in two or three stages. The marks on its health bar show where
+it changes, and it learns new attacks each time.
 
-A gamepad works too. Keys, sound and picture quality are in Settings. If you
-have met a boss before, press B at its fog door to call a companion.
+A gamepad works too. Keys, sound and picture quality are in Settings.
 
 Journeys are kept in the browser you played in, not in this folder, so use the
 same browser each time.
@@ -108,15 +152,16 @@ Connect the GitHub copy of this folder there as a Node web service, with
 command. "Open a room" then gives you a link that works for friends anywhere.
 
 BOSS MODE is one fight: one of you is the boss, the rest are knights. Pick any
-of ten bosses, the arena and how cruel it is, and let the game fill empty
+of seventeen bosses, the arena and how cruel it is, and let the game fill empty
 places with companions. It works alone too, on either side. As the boss, you
 alone decide what it does: your moves and their keys are listed on the right of
 the screen, and the strongest wake as you are hurt.
 
-THE LONG TOLL is all ten bosses in a row, alone, each harder than the last.
+THE LONG TOLL is ten bosses in a row, alone, each harder than the last.
 After every one you pick one of three gifts to carry on with. Start it from Boss
 mode, or touch the statue with the bow in the Forecourt to walk it with your own
-weapon. It takes about ten minutes, and your furthest walk is remembered.
+weapon. It takes about ten minutes, and your furthest walk is remembered. Finish
+it, or the story, and THE FAR ROAD opens in the same places: sixteen bosses.
 
 
 THE MODELS
@@ -135,7 +180,7 @@ anything in "Models" without breaking it.
                                   T-pose with its full-size pictures
   Animated Witch               5  four animations, and the original T-pose
                                   with its full-size pictures
-  Game Versions               66  the versions the game itself uses
+  Game Versions               81  the versions the game itself uses
 
 GAME VERSIONS are lighter and ready to drop into a game: sizes are in metres
 and up is +Y. They used to exist only inside the game.
@@ -145,7 +190,7 @@ and up is +Y. They used to exist only inside the game.
                           Warden. The game moves the others itself while you
                           play, so their files have a skeleton but no
                           animations.
-  Weapons and Shields 15  the origin is at the grip, so they sit in a hand
+  Weapons and Shields 30  the origin is at the grip, so they sit in a hand
   Scenery Pieces      30  walls, rocks, gravestones, wrecks and so on
 
 Some copies have tidier names than the originals:

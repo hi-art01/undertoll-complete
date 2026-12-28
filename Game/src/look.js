@@ -40,22 +40,24 @@ const DETAIL = scales => /* glsl */`
 `
 /** wrap a standard material with the shared look. kind: 'who' (characters), 'prop', 'plain' */
 export function dress(mat, kind = 'prop', extra = {}) {
-  const U = { ...FOG_UNIFORMS, uNoise: G.noise, uDis: { value: 0 }, uDisCol: { value: new T.Color('#46ffe0') }, uFlash: { value: new T.Color(0, 0, 0) }, uRimK: { value: kind === 'who' ? 1 : 0 }, uFill: G.fill, uAura: { value: new T.Color(0, 0, 0) }, uGrimK: { value: extra.grim ?? (kind === 'prop' ? 1 : 0) }, uGhost: { value: new T.Vector4(0, 0, 0, 0) } }
+  const U = { ...FOG_UNIFORMS, uNoise: G.noise, uDis: { value: 0 }, uDisCol: { value: new T.Color('#46ffe0') }, uFlash: { value: new T.Color(0, 0, 0) }, uRimK: { value: kind === 'who' ? 1 : 0 }, uFill: G.fill, uAura: { value: new T.Color(0, 0, 0) }, uGrimK: { value: extra.grim ?? (kind === 'prop' ? 1 : 0) }, uGhost: { value: new T.Vector4(0, 0, 0, 0) }, uDye: { value: new T.Vector4(1, 1, 1, 0) }, uEmber: { value: new T.Vector4(0, 0, 0, 0) } }
   const cut = kind !== 'who'; if (cut) { U.uCutA = G.cutA; U.uCutB = G.cutB; U.uCutK = G.cutK } mat.userData.U = U; mat.fog = false
   const pal = extra.pal || 0, leaf = extra.leaf || 0
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U)
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vOp;' + (pal ? ' varying vec3 vOn;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n vOp = position;' + (pal ? ' vOn = normal;' : '')).replace('#include <project_vertex>', VERT_WP)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FOG}\nuniform sampler2D uNoise; uniform float uDis, uRimK, uGrimK; uniform vec3 uDisCol, uFlash, uFill, uAura; uniform vec4 uGhost;${cut ? ' uniform vec4 uCutA, uCutB; uniform vec4 uCutK;' : ''}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FOG}\nuniform sampler2D uNoise; uniform float uDis, uRimK, uGrimK; uniform vec3 uDisCol, uFlash, uFill, uAura; uniform vec4 uGhost, uDye, uEmber;${cut ? ' uniform vec4 uCutA, uCutB; uniform vec4 uCutK;' : ''}
       float nz(vec3 p) { return texture2D(uNoise, p.xz).r * .4 + texture2D(uNoise, p.xy + .37).r * .3 + texture2D(uNoise, p.zy + .71).r * .3; }
       varying vec3 vOp;${pal ? ' varying vec3 vOn; vec3 pCol;' + DETAIL(pal > 1) : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>${pal ? '\n pCol = diffuseColor.rgb;' : ''}
         ${cut ? 'if (uCutK.x + uCutK.y > .01 && vWp.y > uCutK.z) { float ca = uCutK.x * smoothstep(0., .12, uCutA.w - dot(uCutA.xyz, vWp)), cb = uCutK.y * smoothstep(0., .12, uCutB.w - dot(uCutB.xyz, vWp)); if (max(ca, cb) * (1. - smoothstep(uCutK.w + .8, uCutK.w + 2.6, distance(vWp, cameraPosition))) > .02 + .96 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; }' : ''}
+        if (uDye.w > 0.) { float dl = dot(diffuseColor.rgb, vec3(.3, .55, .15)); diffuseColor.rgb = mix(diffuseColor.rgb, uDye.rgb * pow(dl, .8) * 2.1, uDye.w); }
         float dsN = 0.; if (uDis > 0.) { dsN = nz(vOp * .55) + .12 * vOp.y - .1; if (dsN < uDis * 1.25 - .12) discard; }
         float gk = uGrimK * uGrim, gUp = 0.; if (gk > 0.) { vec3 gn = normalize(cross(dFdx(vWp), dFdy(vWp))); gUp = smoothstep(.45, .95, gn.y); float a = nz(vWp * .11), b = nz(vWp * .47 + (a - .5) * vec3(1.3, .7, -1.1)), l = dot(diffuseColor.rgb, vec3(.3, .55, .15));
           vec3 q = mix(vec3(l), diffuseColor.rgb, 1. - .5 * gk) * mix(vec3(1.), uTint, .55 * gk); q *= mix(1., (.42 + .75 * a) * (.62 + .6 * b), gk);
           q = mix(q, vec3(.055, .075, .045) * (.5 + b), gk * gUp * smoothstep(.42, .62, a) * .85); q = mix(q, vec3(.62, .69, .78) * (.7 + .4 * b), uSnow * smoothstep(.35, .8, gUp) * smoothstep(.25, .45, b + a * .4)); diffuseColor.rgb = q; }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, roughnessFactor * mix(.95, .38, gUp), uWet * step(.01, uGrimK)); roughnessFactor = clamp(roughnessFactor, .08, 1.);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n if (uEmber.w > 0.) totalEmissiveRadiance = mix(totalEmissiveRadiance, uEmber.rgb * max(max(totalEmissiveRadiance.r, totalEmissiveRadiance.g), totalEmissiveRadiance.b), uEmber.w);`)
       .replace('#include <opaque_fragment>', `
         if (uRimK > 0.) { float fv = clamp(dot(normal, normalize(vViewPosition)), 0., 1.); outgoingLight += (diffuseColor.rgb * .8 + .018) * uFill * (.25 + .75 * fv * fv); float fr = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.2); outgoingLight += uAura * (fr * 1.4 + .03) + uRim * uRimK * fr * (.35 + .65 * smoothstep(-.3, .8, (vec4(normal, 0.) * viewMatrix).y)); }
         outgoingLight += uFlash * (.18 + .9 * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 1.5)); if (uDis > 0.) outgoingLight += uDisCol * 6. * smoothstep(.10, 0., dsN - uDis * 1.25 + .12);

@@ -1,13 +1,13 @@
 // The drowned lands: six places joined by fog, and five arenas for playing the boss.
 import { clamp, lerp, TAU, v } from './vec.js'
 import { fbm, noise } from './world.js'
-const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }, near = (x, z, a, b, r) => Math.hypot(x - a, z - b) < r
+export const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }, near = (x, z, a, b, r) => Math.hypot(x - a, z - b) < r
 /** pieces along a line */
-const row = (n, a, b, f) => { for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : .5; f(lerp(a[0], b[0], t), lerp(a[1], b[1], t), i) } }
-const ringOf = (n, x, z, r, f, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU; f(x + Math.sin(a) * r, z + Math.cos(a) * r, a, i) } }
+export const row = (n, a, b, f) => { for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : .5; f(lerp(a[0], b[0], t), lerp(a[1], b[1], t), i) } }
+export const ringOf = (n, x, z, r, f, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU; f(x + Math.sin(a) * r, z + Math.cos(a) * r, a, i) } }
 
 /** trees standing in the ready-made maps: kind, x, z, turn, size */
-const GROVE = {
+export const GROVE = {
   copperbrook: [['goldoak', -16, 13, 0, 0.98], ['fir', -13, 13.7, 0.89, 1.13], ['fir', -15, 10, 1.78, 1.11], ['fir', -5.5, 12.8, 2.67, 0.98], ['fir', -6, 9.4, 3.56, 1.02], ['goldoak', -16, -4, 4.45, 1.07], ['fir', -16, -9, 5.34, 0.81], ['fir', -14.7, -13, 6.23, 1.05], ['fir', -10.6, -13.5, -5.45, 1.26], ['fir', -7.3, -12.9, -4.56, 1.06], ['goldoak', -5.1, -6.4, -3.67, 1.15], ['fir', 5.4, -4.8, -2.78, 0.85], ['fir', 5.3, -11.8, -1.88, 1.3], ['fir', 8.1, -14.1, -0.99, 0.86], ['fir', 13, -13, -0.1, 0.83], ['goldoak', 15.3, -10, 0.79, 1.3], ['fir', 15.4, -5.1, 1.68, 1.1], ['fir', 15.1, 10.6, 2.57, 1.26], ['fir', 13.69, 13.33, 3.46, 0.76], ['fir', 5.4, 12.5, 4.35, 0.98], ['goldoak', 5.32, 7.8, 5.24, 1.07]],
   highwatch: [['fir', -15.145, 12.504, 0, 0.71], ['fir', -15.145, 9.3, 0.37, 0.9], ['fir', -15.145, 6.5, 0.73, 1.09], ['fir', -15.145, -1, 1.1, 0.71], ['fir', -15.145, -5.41, 1.47, 0.9], ['fir', -15.145, -8.561, 1.83, 1.09], ['fir', -15.145, -13.771, 2.2, 0.71], ['fir', -3.427, -14.895, 0.16, 0.95], ['fir', -6.131, -14.895, 0.16, 0.95], ['fir', -8.835, -14.895, 0.16, 0.95], ['fir', -11.539, -14.895, 0.16, 0.95], ['fir', 15.145, 12.504, 0, 0.71], ['fir', 15.145, 9.3, 0.37, 0.9], ['fir', 15.145, 6.5, 0.73, 1.09], ['fir', 15.145, -1, 1.1, 0.71], ['fir', 15.145, -5.41, 1.47, 0.9], ['fir', 15.145, -8.561, 1.83, 1.09], ['fir', 15.145, -13.771, 2.2, 0.71], ['fir', 3.427, -14.895, 0.16, 0.95], ['fir', 6.131, -14.895, 0.16, 0.95], ['fir', 8.835, -14.895, 0.16, 0.95], ['fir', 11.539, -14.895, 0.16, 0.95]],
 }
@@ -84,7 +84,7 @@ export const LEVELS = {
   mere: {
     name: 'Gallowmere', sub: 'they buried the ringers standing up', tier: 1, music: 'grave', amb: { wind: .5, air: .3 }, n: 210, cell: 1.2, cz: 4, water: .62, sea: { deep: .5, foam: .35, chop: .5, color: '#10180f' }, seed: 21, amp: .95, stone: '#cfd4c4',
     uses: ['epitaph', 'gallows', 'finial', 'archgate', 'brazier', 'column', 'lancet', 'skull', 'reliquary', 'banner', 'chest', 'seachest', 'crate', 'rose', 'saint', 'oak'], cast: ['undead', 'fallen', 'pilgrim', 'mimic', 'colossus', 'regent', 'cantor'],
-    nodes: { s: [0, 106, 1.6, 6], a: [0, 92, 1.4, 7], b: [2, 66, 1.1, 17], c: [25, 46, 1.6, 7], c2: [45, 54, 1.0, 8], d: [14, 34, 1.6, 6], e: [-3, 10, 1.3, 19], f: [-4, -16, 2.6, 7], h: [-2, -32, 3.6, 7], j: [0, -42, 4.0, 9], q1: [-24, -12, 2.6, 4], q2: [-38, 22, 2.2, 4.5], q3: [-26, 58, 1.5, 5], x1: [-22, 78, 1, 7] },
+    nodes: { s: [0, 106, 1.6, 6], a: [0, 92, 1.4, 7], b: [2, 66, 1.1, 17], c: [25, 46, 1.6, 7], c2: [48, 54, 1.0, 12.5], d: [14, 34, 1.6, 6], e: [-3, 10, 1.3, 19], f: [-4, -16, 2.6, 7], h: [-2, -32, 3.6, 7], j: [0, -42, 4.0, 9], q1: [-24, -12, 2.6, 4], q2: [-38, 22, 2.2, 4.5], q3: [-26, 58, 1.5, 5], x1: [-22, 78, 1, 7] },
     links: [['s', 'a'], ['a', 'b'], ['b', 'c'], ['c', 'c2'], ['c', 'd'], ['d', 'e'], ['e', 'f'], ['f', 'h'], ['h', 'j'], ['f', 'q1'], ['q1', 'q2'], ['q2', 'q3'], ['q3', 'b'], ['a', 'x1']],
     side: (x, z, e, h) => z < -38 ? h - Math.min((e) * .8, 5) : h + Math.min(e * 1.7, 5 + 6 * fbm(x * .05, z * .05)) + fbm(x * .15, z * .15) * Math.min(e, 4),
     patches: [{ map: 'basilica', fires: HEARTH.basilica, x: 0, y: 4.6, z: -68, box: [-19, -23, 19.4, 22.5], under: 3 }],
@@ -95,7 +95,7 @@ export const LEVELS = {
     spawn: [0, 103, Math.PI], at: { inn: [0, 103, Math.PI] },
     build(b) {
       b.gate('forecourt', 0, 110, 0, { at: 'west', label: 'Back to the Forecourt' }); b.lantern('mere1', 'Lychgate', 3.5, 93, -.8); b.put('archgate', 0, 84, 0); b.brazier(-3.6, 85); for (const s of [-1, 1]) { b.put('walla', s * 7, 84, 0); b.put('wallc', s * 12.5, 83, s * .3) }
-      b.put('gallows', -6, 70, .6); b.put('gallows', 10, 60, 2.2); b.put('reliquary', 2, 64, 0); b.candles(3.8, 65); b.candles(.5, 66.2); b.candles(2, 62); for (const [x, z, a] of [[-10, 62, .4], [13, 72, 1.2], [-4, 56, 2]]) b.put('coffin', x, z, a); b.post(18, 52, 2.4); b.post(32, 50, .5); b.put('finial', 50, 60, 0, { s: .8 }); b.put('walla', 52, 53, 1.5); b.put('wallb', 46, 62, .1); b.candles(47, 58)
+      b.put('gallows', -6, 70, .6); b.put('gallows', 10, 60, 2.2); b.put('reliquary', 2, 64, 0); b.candles(3.8, 65); b.candles(.5, 66.2); b.candles(2, 62); for (const [x, z, a] of [[-10, 62, .4], [13, 72, 1.2], [-4, 56, 2]]) b.put('coffin', x, z, a); b.post(18, 52, 2.4); b.post(32, 50, .5); b.put('finial', 50, 60, 0, { s: .8 }); b.put('walla', 61.4, 53, 1.5); b.put('wallb', 46, 67.4, .1); b.candles(47, 63)
       b.note(-5, 88, 'GALLOWMERE. Rung out: four hundred. Cut down: none. If the ground stands up, it was only ever resting.', { yaw: .5 })
       // the colossus field
       ringOf(12, -3, 10, 19.5, (x, z, a, i) => { if ([1, 2, 6, 7].includes(i)) return; b.put(['pillar', 'finial', 'walla'][i % 3], x, z, a) }); b.brazier(-14, 20); b.brazier(9, -3); b.brazier(-15, -1); b.put('skull', -8, 14, 1, { s: 1.4, solid: false }); b.put('skull', 3, 5, 2, { s: 1.3, solid: false })
@@ -106,7 +106,7 @@ export const LEVELS = {
       row(3, [5.9, -46], [18.4, -46], (x, z, i) => b.put(i % 2 ? 'wallb' : 'walla', x, z, 0, { y: 4.4 })); row(3, [-5.9, -46], [-18.4, -46], (x, z, i) => b.put(i % 2 ? 'wallb' : 'walla', x, z, Math.PI, { y: 4.4 })); b.solid.box(12, -46, 9.3, .6); b.solid.box(-12, -46, 9.3, .6); b.put('archgate', 0, -46, 0, { y: 4.4 })
       for (const [x, z] of [[-6, -78], [6, -78], [-13, -66], [13, -66], [0, -86]]) b.lamp([x, 8, z], '#ff9a50', 46, 17, .3); b.lamp([0, 12, -68], '#ffb070', 70, 26, .1)
       b.boss('ash', { who: [['regent', -2.5, -76], ['cantor', 3.5, -78]], x: 0, z: -68, r: 24, gate: [0, -46, 0, 5], name: 'Ashen Regent & Pale Cantor', reward: { shard: 4, arm: 'scythe', seal: 'ash' }, theme: 'bossC' })
-      b.foe('undead', 4, 76, 3); b.foe('undead', -3, 72, 3, { asleep: 1 }); b.foe('undead', -9, 64, 1.5); b.foe('undead', 7, 63, 0, { asleep: 1 }); b.foe('undead', 11, 67, 0, { asleep: 1 }); b.foe('pilgrim', 0, 58, 0, { roam: 4 }); b.foe('fallen', 21, 49, .7); b.foe('undead', 28, 44, 1, { asleep: 1 }); b.foe('undead', 42, 52, -1.6); b.foe('undead', 47, 56, -1.6, { asleep: 1 }); b.foe('fallen', 48, 50, -1.2, { still: 1 }); b.foe('pilgrim', 15, 37, .6); b.foe('undead', -22, 78, 1.2); b.foe('undead', -25, 74, 1, { asleep: 1 })
+      b.foe('undead', 4, 76, 3); b.foe('undead', -3, 72, 3, { asleep: 1 }); b.foe('undead', -9, 64, 1.5); b.foe('undead', 7, 63, 0, { asleep: 1 }); b.foe('undead', 11, 67, 0, { asleep: 1 }); b.foe('pilgrim', 0, 58, 0, { roam: 4 }); b.foe('fallen', 21, 49, .7); b.foe('undead', 28, 44, 1, { asleep: 1 }); b.foe('undead', 31, 51, -1.6); b.foe('undead', 27, 51, -1.6, { asleep: 1 }); b.foe('fallen', 31, 45.6, -1.2, { still: 1 }); b.foe('pilgrim', 15, 37, .6); b.foe('undead', -22, 78, 1.2); b.foe('undead', -25, 74, 1, { asleep: 1 })
       b.foe('fallen', -36, 26, 0, { roam: 3 }); b.foe('undead', -36, 40, 0, { asleep: 1 }); b.foe('undead', -28, 54, .5); b.foe('fallen', -4, -30, .1, { roam: 2 }); b.foe('fallen', 3, -34, .1, { still: 1 }); b.foe('undead', 0, -24, 0, { asleep: 1 }); b.foe('pilgrim', -5, -38, 0); b.foe('mimic', -26, 80, 2, { asleep: 1, chestLoot: { shard: 2, tolls: 600 } })
       b.item('m1', -8, 74, { tolls: 260 }); b.chest('m2', 49, 58, -2.4, { arm: 'votive' }); b.item('m3', 51, 55, { shard: 1 }); b.item('m4', -38, 16, { charm: 'moth' }); b.item('m5', 12, 57, { urn: 3 }); b.item('m6', 9, -40, { shard: 2 }); b.item('m7', -19, 80, { flask: 1 }); b.chest('m8', -9, -37, 1, { shield: 'aegis' })
     },
@@ -156,7 +156,7 @@ export const LEVELS = {
     clear: [[-54, 54, 19], [0, 102, 5], [0, -6, 9]], spawn: [0, 111, Math.PI], at: { inn: [0, 111, Math.PI] },
     build(b) {
       b.gate('forecourt', 0, 118, 0, { at: 'north', label: 'Back to the Forecourt' }); b.lantern('watch1', 'Snowline', -3.5, 102, .7); b.lantern('watch2', 'The Keep Stair', -4.8, -7, 1); b.post(9, 90, 1); b.post(18, 76, 4); b.post(-2, 70, 2)
-      b.put('rampart', -14, 74, .5); b.put('rampart', -2, 54, 0, { s: .9 }); b.put('walla', 8, 57, -.6); b.camp(-9, 63); b.put('crate', -5, 60, 1); b.put('barrel', -4, 61.2); b.put('tower', 32, 14, 0); b.put('tower', 18, 27, 0, { s: .8 }); b.put('rampart', 34, 22, 1.6); b.put('rampart', 35, 28, 1.7, { s: .95 }); b.brazier(22, 18); b.brazier(29, 30); b.put('walla', 48, 38, 1.2); b.put('wallb', 44, 40, .1)
+      b.put('rampart', -14, 74, .5); b.put('rampart', -2, 54, 0, { s: .9 }); b.put('walla', 8, 57, -.6); b.camp(-9, 63); b.put('crate', -5, 60, 1); b.put('barrel', -4, 61.2); b.put('tower', 32, 14, 0); b.put('tower', 18, 27, 0, { s: .8 }); b.put('rampart', 34, 22, 1.6); b.put('rampart', 35, 28, 1.7, { s: .95 }); b.brazier(22, 18); b.brazier(29, 30); b.put('walla', 48.6, 42.4, .5); b.put('wallb', 42.6, 41.4, .1)
       b.door('watchbar', -13, 4.5, -1.2); b.put('frost', -32.2, 55.2, 1, { s: 1.3 }); b.put('frost', -30, 68, 2, { s: 1.6 }); for (let i = 0; i < 8; i++) { const a = i * .7 + 1.9; b.put('frost', -54 + Math.sin(a) * 20, 54 + Math.cos(a) * 20, a, { s: 1.5 + (i % 3) * .5 }) } b.put('rib', -60, 44, 1, { s: 1.1 }); b.put('rib', -46, 66, 4, { s: 1.2 })
       for (const s of [-1, 1]) { b.brazier(s * 3.6, 0); b.put('banner', s * 4.6, -4.4, 0, { up: .4 }) } for (const [x, z] of [[-6, -15], [9, -15], [-6, -23], [9, -23]]) b.lamp([x, 14.4, z], '#ffb070', 40, 15, .3); b.lamp([1.5, 19, -20], '#b8d0ff', 60, 26, 0)
       b.boss('frost', { who: [['seraph', 1.5, -22.5]], x: 1.5, z: -20, r: 13, gate: [.6, -10.4, 0, 4], name: 'Vesper Seraph', reward: { shard: 5, seal: 'frost', charm: 'mirror' }, theme: 'bossC' })
@@ -196,7 +196,7 @@ export const LEVELS = {
   },
 }
 // a round piece of ground for fights between friends
-const arena = (o) => ({ arena: 1, tier: 2, n: 100, cell: 1.2, ragged: 1.5, amp: .3, seed: 5, music: 'bossA', uses: [], cast: [], ...o })
+export const arena = (o) => ({ arena: 1, tier: 2, n: 100, cell: 1.2, ragged: 1.5, amp: .3, seed: 5, music: 'bossA', uses: [], cast: [], ...o })
 const M = k => LEVELS[k].mood
 export const ARENAS = {
   oath: arena({ name: 'The Oath Circle', uses: ['oath', 'brazier', 'column', 'banner', 'rib'], mood: M('strand'), air: LEVELS.strand.air, wind: LEVELS.strand.wind, layers: LEVELS.strand.layers, paint: LEVELS.strand.paint, nodes: { c: [0, 0, 4, 17] }, links: [], side: (x, z, e, h) => h + Math.min(e * 2.4, 8 + fbm(x * .08, z * .08) * 6), grass: LEVELS.strand.grass && { ...LEVELS.strand.grass, where: (x, z, e) => e > -7 && e < 3 }, scatter: [{ n: 24, kinds: ['rocka', 'rockb'], s: [.7, 1.6], sink: .5, where: (x, z, e) => e > .5 && e < 7 }, { n: 22, kinds: ['dtree'], where: (x, z, e) => e > 1 && e < 10 }], build(b) { b.put('oath', 0, 0, 0, { up: .04, solid: false, s: 1.1 }); ringOf(12, 0, 0, 16.2, (x, z, a, i) => b.put(i % 3 ? 'pillar' : 'column', x, z, a, { s: i % 3 ? 1.1 : .85 }), .2); for (const a of [.7, 2.3, 3.8, 5.4]) b.brazier(Math.sin(a) * 13.4, Math.cos(a) * 13.4); b.lamp([0, 8, 0], '#ffd890', 70, 30, .1) } }),

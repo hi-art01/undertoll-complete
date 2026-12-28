@@ -8,8 +8,10 @@ import { NO } from './solid.js'
 import { flat, bear } from './mind.js'
 import { TINTS, give } from './save.js'
 import { v, clamp, lerp, angle, ease, TAU } from './vec.js'
+import { ALLY_SAY } from './people.js'
 import { WAKE, REWAKE, ARRIVE, MEET, FIRES, GATE, BOSS, SLEPT, ECHOES, TOPICS, STONE, FRIEND, CHOICE, END, greet } from './words.js'
 
+import { PEOPLE } from './people.js'
 const R = Math.random, SEA = '#7fe8d8', GOLD = '#ffd89a', reading = t => clamp(1.6 + t.length * .054, 2.6, 8), dir = (y, d = 1) => [Math.sin(y) * d, 0, Math.cos(y) * d]
 /** how each voice murmurs: pitch, and how rough */
 const VOICE = { 'The Oracle': [430, 0], Maren: [430, 0], 'A daughter': [450, 0], 'King Osmund': [120, 1], 'Bell Warden': [58, 1], 'The Buried': [70, 1], 'Redhorn Reaver': [88, 1], 'The Reaver': [88, 1], 'Oathbound Stag': [96, 1], 'Ashen Regent': [128, 0], 'The Regent': [128, 0], 'Pale Cantor': [240, 0], 'The Cantor': [240, 0], 'Vesper Seraph': [340, 0], 'Mother Vesper': [340, 0], 'Mother of Whichs': [290, 1], 'The nurse': [290, 0], Ona: [300, 0], 'Ona, Moon Reader': [300, 0] }
@@ -27,11 +29,11 @@ export const Tale = {
   scene(shots, o = {}) {
     const me = this.S.me; if (!me || this.state !== 'play' || this.eye.cut) return false; let t = 0, last = null
     for (const s of shots) { s.len ??= s.say ? reading(s.say[1]) : 2.4; s.t0 = t; t += s.len; if (s.cam) { last = s; s.run = s.len } else if (last) last.run += s.len }
-    const C = this.tale = { shots, i: -1, o, len: t, kept: [], hold: 0, at: this.level }; me.lock = null; me.guard = false; me.v = [0, 0]; me.safe = Math.max(me.safe || 0, t + 2); this.ui.closeAll(); if (!this.net.on) for (const y of this.S.actors.values()) if (!y.hero && y.own && !y.held && y.key !== 'oracle') { y.held = true; C.kept.push(y) }
+    const C = this.tale = { shots, i: -1, o, len: t, kept: [], hold: 0, at: this.level }; me.lock = null; me.guard = false; me.v = [0, 0]; me.safe = Math.max(me.safe || 0, t + 2); this.ui.closeAll(); if (!this.net.on) for (const y of this.S.actors.values()) if ((!y.hero || y.team === 'still') && y.own && !y.held && !y.def.folk) { y.held = true; C.kept.push(y) }
     this.ui.film(true); this.eye.play(t, (k, cam) => this.shotAt(C, cam), () => this.sceneEnd(C)); C.cut = this.eye.cut; this.shotAt(C, this.E.cam); return true
   },
   shotAt(C, cam) {
-    const t = C.cut ? C.cut.t : 0; while (C.i < 0 || C.i < C.shots.length - 1 && t >= C.shots[C.i + 1].t0) { const s = C.shots[++C.i]; s.on?.(); if (s.cam) { C.cam = s; this.tick = 9 } const w = s.say || []; this.ui.line(w[0], w[1]); if (w[1]) { const [f, r] = VOICE[w[0]] || [170, 0]; if (w[0]) this.au.play('speak', null, .5, [f, clamp(Math.round(w[1].length / 9), 2, 9), r]) } }
+    const t = C.cut ? C.cut.t : 0; while (C.i < 0 || C.i < C.shots.length - 1 && t >= C.shots[C.i + 1].t0) { const s = C.shots[++C.i]; s.on?.(); if (s.cam) { C.cam = s; this.tick = 9 } const w = s.say || []; this.ui.line(w[0], w[1]); if (w[1]) { const [f, r] = VOICE[w[0]] || Object.values(PEOPLE).find(p => p.n === w[0])?.voice || [170, 0]; if (w[0]) this.au.play('speak', null, .5, [f, clamp(Math.round(w[1].length / 9), 2, 9), r]) } }
     const s = C.shots[C.i], c = C.cam; this.E.fx.dark = s.dark === 'full' ? 1 : s.dark === 'in' ? 1 - clamp((t - s.t0) / 1.3) : s.dark === 'out' ? clamp((t - s.t0 - s.len + 1.2) / 1.1) : 0; if (!c) return
     const q = c.cam(clamp((t - c.t0) / c.run), t - c.t0), p = q.p.slice(), f = this.W.solid.floor(p[0], p[2]); if (f !== NO && p[1] < f + .3 && !q.low) p[1] = f + .3; const w = .012; cam.position.set(p[0] + w * Math.sin(t * .9), p[1] + w * Math.sin(t * 1.27 + 1), p[2] + w * Math.sin(t * .73 + 2)); cam.up.set(0, 1, 0); cam.lookAt(...q.at); const F = q.fov || 44; if (Math.abs(cam.fov - F) > .01) { cam.fov = F; cam.updateProjectionMatrix() }
   },
@@ -92,7 +94,7 @@ export const Tale = {
     const s = this.save, L = this.level, first = !s.seen['in:' + L], W = this.W, me = this.S.me; s.seen['in:' + L] = 1; this.toll = null; this.stones(); if (L === 'forecourt') this.hubLook(); if (this.epi) { const k = this.epi; this.epi = null; return this.epilogue(k) }
     if (L === 'strand') { if (first && at === null && !Object.keys(s.lamps).length) this.wake(); return }
     if (L === 'forecourt') { const n = this.w.seals.length; if (!s.seen.met) { s.seen.met = 1; s.seen.fires = n; if (!n && !s.end) this.meetHer() } else if (n > (s.seen.fires || 0) && !s.end) { s.seen.fires = n; this.fireOut(n) } return }
-    if (!first || !ARRIVE[L]) return; const [a, b] = ARRIVE[L], P = (x, h, z) => [x, W.y(x, z) + h, z], F = { mere: [this.dolly(P(0, 2.2, 94), P(0, 2.2, 87.5), P(0, 2.6, 70), P(0, 2.4, 66), 50), this.dolly(P(-1.5, .9, 76.5), P(.6, 1.1, 75.5), P(-6, 3.4, 70), P(-6, 3.8, 70), 50)], road: [this.dolly(P(-14, 8, 15), P(-11, 6, 11), P(-8, 1, -6), P(-8, 1, -7), 50), this.dolly(P(22.5, 1.1, 46), P(24.5, 1.3, 44), P(33, 1.8, 34), P(33, 1.6, 34), 44)], watch: [this.dolly(P(3, 5, 60), P(7, 6.5, 54), P(26, 7, 16), P(26, 8, 16), 48), this.dolly(P(3, 2, 17), P(1, 2.6, 13), P(0, 5.5, -8), P(0, 7, -8), 52)], under: [this.dolly(P(.6, 1.2, 88), P(0, 2.0, 92), P(1, 3.2, 112), P(.5, 3.6, 112), 50), this.dolly(P(-5, 2.8, 71), P(-3.4, 2.4, 67.5), P(0, 2.7, 60), P(0, 3.0, 60), 46)] }[L]
+    if (!first || !ARRIVE[L]) return; const [a, b] = ARRIVE[L], P = (x, h, z) => [x, W.y(x, z) + h, z], F = { brook: [this.dolly(P(1, 5.5, 51), P(-3, 6.8, 47), P(-6, 1.4, 25), P(-7, 1.4, 21), 50), this.dolly(P(7, 1.6, -48.5), P(4, 2.2, -53), P(2, 5, -84), P(2, 8, -84), 50)], fen: [this.dolly(P(0, 2.6, 72), P(-4, 2, 66), P(-14, 1.6, 54), P(-14, 1.6, 52), 50), this.dolly(P(4, 2.2, -28.6), P(2, 3.2, -33), P(0, 2.6, -56), P(0, 3.6, -57), 46)], ebb: [this.dolly(P(0, 3, 90), P(3, 2.4, 85), P(9, 1, 68), P(9, 1.4, 67), 52), this.dolly(P(6, 3, 24), P(4, 5, 16), P(0, 5, -30), P(0, 9, -40), 50)], mere: [this.dolly(P(0, 2.2, 94), P(0, 2.2, 87.5), P(0, 2.6, 70), P(0, 2.4, 66), 50), this.dolly(P(-1.5, .9, 76.5), P(.6, 1.1, 75.5), P(-6, 3.4, 70), P(-6, 3.8, 70), 50)], road: [this.dolly(P(-14, 8, 15), P(-11, 6, 11), P(-8, 1, -6), P(-8, 1, -7), 50), this.dolly(P(22.5, 1.1, 46), P(24.5, 1.3, 44), P(33, 1.8, 34), P(33, 1.6, 34), 44)], watch: [this.dolly(P(3, 5, 60), P(7, 6.5, 54), P(26, 7, 16), P(26, 8, 16), 48), this.dolly(P(3, 2, 17), P(1, 2.6, 13), P(0, 5.5, -8), P(0, 7, -8), 52)], under: [this.dolly(P(.6, 1.2, 88), P(0, 2.0, 92), P(1, 3.2, 112), P(.5, 3.6, 112), 50), this.dolly(P(-5, 2.8, 71), P(-3.4, 2.4, 67.5), P(0, 2.7, 60), P(0, 3.0, 60), 46)] }[L]
     this.scene([{ len: 2.6, cam: F[0], dark: 'in' }, { say: a }, { cam: F[1], say: b }, { len: 1.6, cam: this.orbit(() => v.add(me.p, [0, 1.3, 0]), { d: 3.6, y: me.yaw + Math.PI + .5, turn: -.5, h: .35, fov: 50 }) }])
   },
   wake() {
@@ -118,7 +120,7 @@ export const Tale = {
   // ---- the great ones
   /** the first meeting. returns false if there is no time for one */
   bossMeet(b, list, go) {
-    const D = BOSS[b.id], me = this.S.me, a = list[0], h = a.def.h, z = list[1] || a, w = D?.meet; if (!w || this.net.on || !me) return false; const mid = q => () => [q.p[0], q.p[1] + q.def.h * .5, q.p[2]], toMe = q => Math.atan2(me.p[0] - q.p[0], me.p[2] - q.p[2]), big = h > 3.6 || a.def.huge, dr = /cinder|rime/.test(a.key), far = dr ? 1.45 : 1, hi = dr ? h * .42 : 0, roar = () => { for (const q of list) if (q.alive) q.do(q.moves.roar ? 'roar' : 'wake'); this.ui.card(list.length > 1 ? b.name : a.def.n, list.length > 1 ? '' : a.def.title, 'bossin', 2.6) }
+    const D = BOSS[b.id], me = this.S.me, a = list[0], h = a.def.h, z = list[1] || a, w = D?.meet; if (!w || this.net.on || !me) return false; const mid = q => () => [q.p[0], q.p[1] + q.def.h * .5, q.p[2]], toMe = q => Math.atan2(me.p[0] - q.p[0], me.p[2] - q.p[2]), big = h > 3.6 || a.def.huge, dr = !!a.def.drake, far = dr ? 1.45 : 1, hi = dr ? h * .42 : 0, roar = () => { for (const q of list) if (q.alive) q.do(q.moves.roar ? 'roar' : 'wake'); this.ui.card(list.length > 1 ? b.name : a.def.n, list.length > 1 ? '' : a.def.title, 'bossin', 2.6) }
     const near = (q, s) => big ? this.orbit(mid(q), { d: h * 1.25 + 1, h: -h * .22, y: toMe(q) + s, fov: 44, up: h * .16, turn: .2 }) : this.close(q, { side: s, y: toMe(q) + s * .6 }), S = [{ cam: this.orbit(mid(a), { d: clamp(h * 2.2, 5.5, 12) * far, h: -h * .16, up: hi, y: toMe(a) + .75, fov: 44, turn: .3 }), say: w[0] }]
     if (w[1]) S.push({ cam: near(z, w[1][0] === z.def.n && z !== a ? .5 : -.5), say: w[1] }); S.push({ len: 2.5, on: roar, cam: this.orbit(mid(a), { d: clamp(h * 1.9, 4.6, 11) * far, h: h * .12, up: hi, y: toMe(a) + .12, near: .82, fov: 48, turn: .12 }) })
     let done = 0; return this.scene(S, { face: () => a.p, end: () => { if (!done++) go() } })
@@ -126,7 +128,7 @@ export const Tale = {
   /** what they say afterwards */
   bossPart(b) {
     const D = BOSS[b.id], w = D?.part, me = this.S.me; if (!w || !me) return; const A = b.ids.map(i => this.S.actors.get(i)), at = i => { const a = A[i]; const p = a ? a.p : [b.who[i][1], 0, b.who[i][2]]; return [p[0], this.W.y(p[0], p[2]), p[2]] }, p = at(0), toMe = q => Math.atan2(me.p[0] - q[0], me.p[2] - q[2]), wide = this.orbit([p[0], p[1] + 1.6, p[2]], { d: 6, h: 1.1, y: toMe(p) + .6, fov: 46, turn: .4 })
-    if (b.id === 'ember' || b.id === 'rime') { const g = this.shade(b.who[0][0], p[0], p[2], toMe(p), { c: GOLD }), up = () => { g.to = 1; this.fx.soul(v.add(p, [0, 1.5, 0]), 60, GOLD); this.au.play('breath', null, .7) }; return this.scene([{ len: 2.2, cam: this.orbit([p[0], p[1] + 3, p[2]], { d: 14, h: .4, y: toMe(p) + .6, fov: 48, turn: .5 }) }, { say: w[0], on: () => this.S.after(1.2, up) }]) }
+    if (/ember|rime|basalt/.test(b.id)) { const g = this.shade(b.who[0][0], p[0], p[2], toMe(p), { c: GOLD }), up = () => { g.to = 1; this.fx.soul(v.add(p, [0, 1.5, 0]), 60, GOLD); this.au.play('breath', null, .7) }; return this.scene([{ len: 2.2, cam: this.orbit([p[0], p[1] + 3, p[2]], { d: 14, h: .4, y: toMe(p) + .6, fov: 48, turn: .5 }) }, { say: w[0], on: () => this.S.after(1.2, up) }]) }
     if (b.id === 'colossus') { const G = [[-1.7, -.4], [-.6, .5], [.7, .3], [1.8, -.5], [0, -1.4]].map(([x, z]) => this.shade('hero', p[0] + x, p[2] + z, toMe(p) + (R() - .5) * .5, { c: GOLD })); return this.scene([{ len: 2, cam: wide }, { say: w[0], on: () => this.gesture(G[1], 'bow_') }, { say: w[1], cam: this.close(G[1], { side: .5 }) }, { say: w[2], cam: this.close(G[2], { side: -.5 }) }]) }
     const G = b.who.map(([k], i) => { const q = at(i); return this.shade(k, q[0], q[2], toMe(q), { c: GOLD }) }), who = n => G.find((g, i) => CAST[b.who[i][0]].n === n) || G[0], S = [{ len: 1.8, cam: wide }]; let was = null; for (const l of w) { const g = who(l[0]); S.push({ say: l, cam: g !== was ? this.close(g, { side: was ? -.45 : .45 }) : undefined }); was = g } this.scene(S)
   },
@@ -153,17 +155,17 @@ export const Tale = {
     this.scene(S, { end: () => this.heard(q) })
   },
   heard(q) {
-    const s = this.save, e = q.e; if (q.gone) return; q.gone = 1; q.l.on = 0; s.echo[e.id] = 1; const n = Object.keys(s.echo).length, all = ECHOES.length, t = LEVELS[this.level].tier, l = [['charm', `Echo remembered: ${e.n} (${n} of ${all})`]]; this.ui.toast(l); this.loot({ tolls: 180 * (t + 1) }, .8); if (n >= 5 && !s.charms.includes('knot')) this.loot({ charm: 'knot' }, 1.8); if (n >= all && !s.charms.includes('ribbon')) this.loot({ charm: 'ribbon' }, 2.6); this.keep()
+    const s = this.save, e = q.e; if (q.gone) return; q.gone = 1; q.l.on = 0; s.echo[e.id] = 1; const n = Object.keys(s.echo).length, all = ECHOES.length, t = LEVELS[this.level].tier, l = [['charm', `Echo remembered: ${e.n} (${n} of ${all})`]]; this.ui.toast(l); this.loot({ tolls: 180 * (t + 1) }, .8); if (n >= 5 && !s.charms.includes('knot')) this.loot({ charm: 'knot' }, 1.8); if (n >= all && !s.charms.includes('ribbon')) this.loot({ charm: 'ribbon' }, 2.6); this.deed('find'); this.keep()
   },
 
   // ---- talking
-  talk() { const s = this.save; s.heard ??= {}; const L = TOPICS.filter(t => !t.if || t.if(s, this)); this.ui.talk(this.known() ? 'Maren' : 'The Oracle', greet(s), L.map(t => [t.q, !s.heard[t.id], () => this.ask(t)])) },
+  talk() { const s = this.save; s.heard ??= {}; const L = TOPICS.filter(t => !t.if || t.if(s, this)); this.ui.talk(this.known() ? 'Maren' : 'The Oracle', greet(s), L.map(t => [t.q, !s.heard[t.id], () => this.ask(t)]), { more: [['Trade', () => this.ui.shop()], ...(Object.values(s.souls).some(n => n > 0) ? [['Show her the Remembrances', () => this.ui.remember()]] : [])] }) },
   known() { const s = this.save; return !!(s.heard?.daughter || s.done['boss:sovereign'] || s.end) },
   ask(t) { const a = this.her(), s = this.save; this.ui.closeAll(); this.resume(); if (!a) return; const n = this.known(); let side = .45; const S = t.say.map(([w, x], i) => ({ say: [n ? 'Maren' : w, x], cam: i % 2 ? undefined : this.close(a, { side: side = -side }) })); this.scene(S, { face: () => a.p, end: () => { s.heard[t.id] = 1; this.keep(); this.talk() } }) },
   /** the statues that used to be friends */
-  stones() { if (this.level !== 'forecourt') return; for (const [k, x, z] of [['aldous', -8, -8], ['ona', -10.5, 9]]) { const [n, f] = STONE[k], y = this.W.y(x, z); this.W.uses.push({ kind: 'stone', p: [x, y, z], r: 2.1, label: () => 'Listen to the statue', say: () => [n, f(this.save)] }) } },
-  hearStone(u) { const [n, t] = u.say(), me = this.S.me, d = Math.atan2(me.p[0] - u.p[0], me.p[2] - u.p[2]); this.scene([{ say: [n, t], cam: this.orbit([u.p[0], u.p[1] + 1.95, u.p[2]], { d: 2.5, h: -.1, y: d + .5, fov: 38, turn: .2 }) }]) },
-  friendSay(i) { const n = this.friend?.name, w = FRIEND[n]; if (w) this.ui.say(`${n}: “${w[i]}”`, 5) },
+  stones() { if (this.level !== 'forecourt') return; for (const [k, x, z] of [['aldous', -8, -8], ['ona', -10.5, 9]]) { const [n, f] = STONE[k], y = this.W.y(x, z); this.W.uses.push({ kind: 'stone', p: [x, y, z], r: 2.1, label: () => 'Listen to the statue', who: k, say: () => [n, f(this.save)] }) } },
+  hearStone(u) { const [n, t] = u.say(), me = this.S.me, d = Math.atan2(me.p[0] - u.p[0], me.p[2] - u.p[2]); this.scene([{ say: [n, t], cam: this.orbit([u.p[0], u.p[1] + 1.95, u.p[2]], { d: 2.5, h: -.1, y: d + .5, fov: 38, turn: .2 }) }], u.who === 'aldous' && this.save.done['boss:stag'] ? { end: () => { const mine = this.save.oath.id === 'answer'; this.ui.talk(n, mine ? 'A question a day, and never the same one. You are doing well.' : 'There used to be some of us who answered. It is all in the wrist.', [], { more: [[mine ? 'Speak of The Answerers' : 'Ask about The Answerers', () => this.ui.oath('answer')]] }) } } : {}) },
+  friendSay(i) { const n = this.friend?.name, w = FRIEND[n] || ALLY_SAY[n]; if (w) this.ui.say(`${n}: “${w[i]}”`, 5) },
 
   // ---- the end
   finale(b) {

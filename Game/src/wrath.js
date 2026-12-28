@@ -5,15 +5,15 @@ import * as M from './moves.js'
 export const X = (st, n, parts, o) => M.combo(st, n, parts, o), U = (st, n, base, o) => M.custom(st, n, base, o)
 export const quake = (t, r, mv = .8, o = {}) => ({ t, do: 'quake', r, mv, ...o }), bolt = (t, kind, o = {}) => ({ t, do: 'bolt', kind, ...o }), zone = (t, kind, o = {}) => ({ t, do: 'zone', kind, ...o }), nova = (t, kind, o = {}) => ({ t, do: 'nova', kind, ...o }), warp = (t, to, o = {}) => ({ t, do: 'warp', to, ...o })
 /** a standing ray that sweeps: arms, a0 to a1 degrees, wait before it bites */
-const beam = (t, kind, o = {}) => ({ t, do: 'beam', kind, arms: 1, a0: 0, a1: 0, wait: .7, dur: 2, r: .34, len: 26, mv: .6, ...o })
+export const beam = (t, kind, o = {}) => ({ t, do: 'beam', kind, arms: 1, a0: 0, a1: 0, wait: .7, dur: 2, r: .34, len: 26, mv: .6, ...o })
 /** everything nearby is dragged in */
-const vortex = (t, kind, o = {}) => ({ t, do: 'vortex', kind, dur: 2, r: 15, pull: 3.6, ...o })
+export const vortex = (t, kind, o = {}) => ({ t, do: 'vortex', kind, dur: 2, r: 15, pull: 3.6, ...o })
 /** lines drawn through the air that part a moment later */
-const rift = (t, kind, o = {}) => ({ t, do: 'rift', kind, n: 5, len: 11, r: .55, delay: .9, gap: .13, mv: .9, ...o })
-const rays = (t, kind, arms, n, o = {}) => zone(t, kind, { at: 'rays', arms, n, line: 2.2, r: 1.2, delay: .55, gap: .14, mv: .9, ...o }), fan = (t, kind, arms, n, o = {}) => zone(t, kind, { at: 'fan', arms, n, spread: 56, line: 1.9, r: 1.15, delay: .22, gap: .10, mv: .8, ...o }), rings = (t, kind, list, o = {}) => zone(t, kind, { at: 'rings', rings: list, r: 1.5, delay: .7, gap: .4, mv: 1, ...o })
+export const rift = (t, kind, o = {}) => ({ t, do: 'rift', kind, n: 5, len: 11, r: .55, delay: .9, gap: .13, mv: .9, ...o })
+export const rays = (t, kind, arms, n, o = {}) => zone(t, kind, { at: 'rays', arms, n, line: 2.2, r: 1.2, delay: .55, gap: .14, mv: .9, ...o }), fan = (t, kind, arms, n, o = {}) => zone(t, kind, { at: 'fan', arms, n, spread: 56, line: 1.9, r: 1.15, delay: .22, gap: .10, mv: .8, ...o }), rings = (t, kind, list, o = {}) => zone(t, kind, { at: 'rings', rings: list, r: 1.5, delay: .7, gap: .4, mv: 1, ...o })
 const HOLY = '#ffe0a0', FIRE = '#ff8a30', TEAL = '#46ffe0', ICE = '#9fe0ff', ROSE = '#ffd8f0'
 /** down on one knee, then back up as something worse. what breaks out of them comes at 2.1 seconds */
-const rouse = (st, n, ev, o = {}) => ({ ...U(st, n, 'rouse'), turnover: 1, ev, ...o })
+export const rouse = (st, n, ev, o = {}) => ({ ...U(st, n, 'rouse'), turnover: 1, ev, ...o })
 
 export const WRATH = {
   stag: { edge: 'holy', at: [.66, .32], lines: ['The oath takes light.', 'It will not lie down. It swore.'], storm: { every: 3.4, e: zone(0, 'light', { at: 'target', n: 2, r: 1.5, delay: 1.0, spread: 3.4, mv: .8 }) },
@@ -83,10 +83,10 @@ export const WRATH = {
     }), ai: { undertow: [4, 18, 2.5, 18], spokes: [0, 12, 2.5, 14], maelstrom: [0, 9, 3, 20] }, links: { a1: ['a2'], a2: ['sweep'], sweep: ['slam'] }, kit: {}, names: { undertow: 'Undertow', spokes: 'Helm of the Deep', maelstrom: 'Maelstrom' } },
 }
 // ---- the dragons, by their poses
-const drake = (kind, c, roar, pounce, breath) => ({ at: [.66, .33], lines: kind === 'fire' ? ['It has stopped playing with its food.', 'The rift opens in its chest.'] : ['The air itself begins to crack.', 'Winter, all of it, at once.'], storm: { every: 4, e: zone(0, kind === 'fire' ? 'fire' : 'ice', { at: 'target', n: 3, r: 1.7, delay: 1.05, spread: 4, dur: 1.4, mv: .9 }) },
+const drake = (kind, c) => ({ at: [.66, .33], lines: { fire: ['It has stopped playing with its food.', 'The rift opens in its chest.'], ice: ['The air itself begins to crack.', 'Winter, all of it, at once.'], storm: ['Every hair on your arms stands up.', 'The sea has been waiting sixty years for this weather.'] }[kind], storm: { every: 4, e: zone(0, kind, { at: 'target', n: 3, r: 1.7, delay: 1.05, spread: 4, dur: 1.4, mv: .9 }) },
   moves: (st, m) => ({
     wheel: { ...m.breath, len: 4.9, can: 4.5, cd: 15, ph: 2, turn: [[1.05, 0], [3.7, 360]], ev: [{ t: .15, do: 'inhale', dur: .8 }, { t: 1.05, do: 'breath', dur: 2.7, kind, len: 11, ang: 17, mv: .42 }], pose: t => m.breath.pose(t < 1.6 ? t : t < 3.9 ? 1.6 + (t - 1.6) * .1 : 2.4 + (t - 3.9) * 1.7) },
     wrath: { ...m.pounce, len: 3.0, can: 2.6, cd: 13, ph: 2, lift: [[.62, 0], [.95, 1.6], [1.25, 0]], go: [[.6, 0], [1.25, 1.2]], ev: [quake(1.26, 6.5, 1.1, { c, big: 1 }), rays(1.32, kind, 8, 5, { r: 1.4, line: 2.5, r0: 3.4, delay: .4, dur: 1.4 }), rays(1.9, kind, 8, 5, { r: 1.4, line: 2.5, r0: 3.4, delay: .6, dur: 1.4, turn: 22.5 })] },
     turn2: { ...m.roar, turnover: 1, ev: [{ t: .9, do: 'gust', r: 10, push: 10 }, nova(2.1, kind, { r: 13, mv: .7 })] }, turn3: { ...m.roar, len: 3.2, turnover: 1, ev: [{ t: .9, do: 'gust', r: 10, push: 10 }, nova(2.1, kind, { r: 16, mv: .7 }), rings(2.2, kind, [6, 9, 12], { r: 1.7, delay: .6, gap: .3, dur: 1 })], next: 'sky' },
-  }), ai: { wheel: [0, 9, 3, 15], wrath: [0, 11, 3, 13] }, links: { bite: ['claw', 'tail'], claw: ['chomp', 'tail'], chomp: ['claw'], pounce: ['claw', 'pounce'], tail: ['bite', 'breath'], gust: ['pounce'] }, kit: { c: 'wrath' }, names: { wheel: kind === 'fire' ? 'Wheel of Embers' : 'Wheel of Frost', wrath: kind === 'fire' ? 'Rift Quake' : 'Glacier Break' } })
-WRATH.cinder = drake('fire', FIRE); WRATH.rime = drake('ice', ICE)
+  }), ai: { wheel: [0, 9, 3, 15], wrath: [0, 11, 3, 13] }, links: { bite: ['claw', 'tail'], claw: ['chomp', 'tail'], chomp: ['claw'], pounce: ['claw', 'pounce'], tail: ['bite', 'breath'], gust: ['pounce'] }, kit: { c: 'wrath' }, names: { wheel: { fire: 'Wheel of Embers', ice: 'Wheel of Frost', storm: 'Wheel of Storms' }[kind], wrath: { fire: 'Rift Quake', ice: 'Glacier Break', storm: 'Thunderhead' }[kind] } })
+WRATH.cinder = drake('fire', FIRE); WRATH.rime = drake('ice', ICE); WRATH.basalt = drake('storm', '#7ad4ff')
