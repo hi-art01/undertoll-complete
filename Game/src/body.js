@@ -4,7 +4,7 @@ import { v, mul, inv, spin, slerp, ID, clamp, lerp, damp, ease, euler, rx, ry, r
 import { readPak, spawn } from './pak.js'
 import { Hum, HERO } from './hum.js'
 import { Drake, gait } from './drake.js'
-import { dress, G } from './look.js'
+import { dress, coated, G } from './look.js'
 import * as P from './pose.js'
 import * as M from './moves.js'
 
@@ -14,7 +14,7 @@ export const pak = n => { if (!paks.has(n)) paks.set(n, readPak(`assets/${n}.pak
 export const got = n => geo.get(n)
 const shared = new Map()
 export function mats(p, kind, own) {
-  const mk = () => p.mats.map(({ m, d }) => { const x = dress(new T.MeshStandardMaterial(m), kind, { grim: kind === 'prop' ? 1 : 0, pal: d.palette ? /^(cinder|rime|wyrm)$/.test(p.name) ? 2 : 1 : 0, leaf: d.sway }); x.name = m.name; return x }); if (own) return mk(); const k = p.name + kind; if (!shared.has(k)) shared.set(k, mk()); return shared.get(k)
+  const mk = () => p.mats.map(({ m, d }) => { const x = dress(coated(m, p.name, kind), kind, { grim: kind === 'prop' ? 1 : 0, pal: d.palette ? /^(cinder|rime|wyrm)$/.test(p.name) ? 2 : 1 : 0, leaf: d.sway }); x.name = m.name; return x }); if (own) return mk(); const k = p.name + kind; if (!shared.has(k)) shared.set(k, mk()); return shared.get(k)
 }
 export function model(n, kind = 'prop', own = false) { const p = got(n); if (!p) throw new Error('not loaded: ' + n); const s = spawn(p, mats(p, kind, own)); s.mats = [...new Set(s.meshes.map(m => m.material))]; s.root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true } }); return s }
 

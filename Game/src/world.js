@@ -5,6 +5,7 @@ import { G, stone, groundMat, waterMat, dress, LAYER } from './look.js'
 import { pak, got, model, Human } from './body.js'
 import { Solid, Patch, NO } from './solid.js'
 import { CAST } from './cast.js'
+import { LOFTED, lofted, seaGrid } from './loft.js'
 
 export const rng = s => () => { s |= 0; s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 const hash = (i, j) => { const q = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return q - Math.floor(q) }
@@ -14,7 +15,7 @@ export const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1 + 5, y * 2.1) * .
 // what stops you, per piece: ['r', radius] or ['b', half width, half depth]; low ones do not hide you
 const HARD = {
   walla: ['b', 3.25, .5], wallb: ['b', 3.1, .5], wallc: ['b', 2, .5, 1.5], pillar: ['r', .72], fallen: ['b', .55, 1.6, 1], pier: ['r', 1.1], rocka: ['r', 1.45, 1.2], rockb: ['r', 1.15], rockc: ['r', 3.1], grava: ['b', .42, .15, 1.1], gravb: ['r', .28, 1.3], gravc: ['b', .6, 1.1, .5], altar: ['b', 1.2, .6, 1.1], mast: ['r', .25], palis: ['b', 2.1, .2], totem: ['r', .3], dtree: ['r', .35], tent: ['r', 2.1], coffin: ['b', .5, 1, .6], post: ['r', .1], bell: ['r', 1.9],
-  archgate: ['two', 2.45, .55], barrel: ['r', .42, 1.1], brazier: ['r', .5], campfire: ['r', .55, .4], column: ['r', .95], cottage: ['b', 3.2, 2.8], crate: ['b', .52, .52, 1], crystals: ['r', .8], frost: ['r', .8], tollglass: ['r', .8], dawnknight: ['r', .6], epitaph: ['b', .55, .4, 1.6], finial: ['r', .9], fir: ['r', .3], goldoak: ['r', .35], gallows: ['r', .35], lancet: ['b', 3.6, .4], mage: ['r', .55], oak: ['r', .35], outcrop: ['r', .9, 1.2], rampart: ['b', 3, .75], ranger: ['r', .55], reliquary: ['r', 1.6], rib: ['r', .6], saint: ['r', .75], skull: 0, throne: ['b', 1.5, .9], tower: ['r', 2.3], well: ['r', 1.2], windmill: ['r', 2.7], seachest: ['b', .5, .3, .5], lantern: ['r', .35], banner: 0, whichstaff: ['r', .4], whichcast: ['r', .5], stalac: 0, wyrm: 0,
+  archgate: ['two', 2.45, .55], barrel: ['r', .42, 1.1], brazier: ['r', .5], campfire: ['r', .55, .4], column: ['r', .95], cottage: ['b', 3.2, 2.8], crate: ['b', .52, .52, 1], crystals: ['r', .8], frost: ['r', .8], tollglass: ['r', .8], dawnknight: ['r', .6], epitaph: ['b', .55, .4, 1.6], finial: ['r', .9], fir: ['r', .3], goldoak: ['r', .35], gallows: ['r', .35], lancet: ['b', 3.6, .4], mage: ['r', .55], oak: ['r', .35], outcrop: ['r', .9, 1.2], rampart: ['b', 3, .75], ranger: ['r', .55], reliquary: ['r', 1.6], rib: ['r', .6], saint: ['r', .75], skull: 0, throne: ['b', 1.5, .9], tower: ['r', 2.3], well: ['r', 1.2], windmill: ['r', 2.7], seachest: ['b', .5, .3, .5], hull: ['b', .8, 2.1, .9], lantern: ['r', .35], banner: 0, whichstaff: ['r', .4], whichcast: ['r', .5], stalac: 0, wyrm: 0,
 }
 const LAYERS = { stone: 2, rock: 3, wood: 5 }
 
@@ -33,7 +34,7 @@ export class World {
     E.mood(L.mood); E.reach = L.reach || 26; G.snow.value = L.snow || 0; G.wind.value.set(...(L.wind || [1, .3, .6])); this.fx.air(L.air); L.build?.(this, S)
     for (const p of L.patches || []) { for (const [k, x, z, yaw, s] of p.grove || []) this.put(k, p.x + x, p.z + z, yaw, { s, y: p.y, solid: false }); for (const [x, y, z, s, light = 0] of p.fires || []) this.fire(p.x + x, p.y + y, p.z + z, s, undefined, light) }
     if (L.scatter) for (const s of L.scatter) this.strew(s); if (L.grass) this.grass(L.grass); this.flush(); if (this.flames.length) this.fm = this.fx.flames(this.flames)
-    if (L.water !== undefined) { const t = this.hmap, w = new T.Mesh(new T.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), waterMat({ map: t, box: t ? this.hbox : undefined, level: L.water, ...(L.sea || {}) })); w.position.y = L.water; w.receiveShadow = true; w.renderOrder = 2; root.add(w); this.sea = w }
+    if (L.water !== undefined) { const t = this.hmap, w = new T.Mesh(seaGrid(), waterMat({ map: t, box: t ? this.hbox : undefined, level: L.water, ...(L.sea || {}) })); w.position.y = L.water; w.receiveShadow = true; w.frustumCulled = false; w.renderOrder = 2; root.add(w); this.sea = w }
   }
   // ---- shaped around paths: nodes {id: [x, z, y, radius]}, links [a, b]
   field(x, z) {
@@ -59,7 +60,7 @@ export class World {
   /** place a Sculta-made piece or a packed prop */
   put(name, x, z, yaw = 0, o = {}) {
     // 'rib' is the dragon bone; the kit has a stone arch by the same name, asked for as 'vault'
-    const kit = got('world/kit'), i = name === 'rib' ? -1 : kit.meshes.findIndex(m => m.name === (name === 'vault' ? 'rib' : name)), s = o.s || 1, y = o.y ?? this.foot(name, x, z, Array.isArray(s) ? 1 : s) + (o.up || 0), M = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(o.rx || 0, yaw, o.rz || 0, 'YXZ')), Array.isArray(s) ? new T.Vector3(...s) : new T.Vector3(s, s, s)); const key = i >= 0 ? 'k:' + name : 'p:' + name, cell = Math.floor(x / 42) + ',' + Math.floor(z / 42); let I = this.inst.get(key + cell); if (!I) this.inst.set(key + cell, I = { key, name, i, l: [] }); I.l.push(M)
+    const kit = got('world/kit'), i = name === 'rib' ? -1 : kit.meshes.findIndex(m => m.name === (name === 'vault' ? 'rib' : name)), s = o.s || 1, y = o.y ?? this.foot(name, x, z, Array.isArray(s) ? 1 : s) + (o.up || 0), M = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(o.rx || 0, yaw, o.rz || 0, 'YXZ')), Array.isArray(s) ? new T.Vector3(...s) : new T.Vector3(s, s, s)); const key = i >= 0 ? 'k:' + name : LOFTED[name] ? 'l:' + name : 'p:' + name, cell = Math.floor(x / 42) + ',' + Math.floor(z / 42); let I = this.inst.get(key + cell); if (!I) this.inst.set(key + cell, I = { key, name, i, l: [] }); I.l.push(M)
     if (o.solid !== false) this.wall(name, x, z, yaw, Array.isArray(s) ? Math.max(s[0], s[2]) : s, y); return y
   }
   /** wide pieces stand on the lowest ground under them, so no edge hangs in the air */
@@ -72,7 +73,7 @@ export class World {
       this.solid.box(...at(.5), L / 2, .45, yaw, low - 6, 99) }
   }
   flush() {
-    for (const { name, i, l } of this.inst.values()) { const add = (g, m) => { const q = new T.InstancedMesh(g, m, l.length); l.forEach((M, k) => q.setMatrixAt(k, M)); q.castShadow = q.receiveShadow = true; q.computeBoundingSphere(); this.root.add(q) }; if (i >= 0) { const K = got('world/kit'); add(K.geos[i], this.mat(K.meshes[i].kind)) } else { const p = got('world/' + name); if (!p) { console.warn('missing prop', name); continue } const s = model('world/' + name, 'prop'); s.meshes.forEach((m, k) => add(p.geos[k], m.material)) } } this.inst.clear()
+    for (const { key, name, i, l } of this.inst.values()) { const add = (g, m) => { const q = new T.InstancedMesh(g, m, l.length); l.forEach((M, k) => q.setMatrixAt(k, M)); q.castShadow = q.receiveShadow = true; q.computeBoundingSphere(); this.root.add(q) }; if (i >= 0) { const K = got('world/kit'); add(K.geos[i], this.mat(K.meshes[i].kind)) } else if (key[0] === 'l') add(lofted(name), this.mat(LOFTED[name])); else { const p = got('world/' + name); if (!p) { console.warn('missing prop', name); continue } const s = model('world/' + name, 'prop'); s.meshes.forEach((m, k) => add(p.geos[k], m.material)) } } this.inst.clear()
   }
   /** a model of its own, for things that move or vanish */
   thing(name, x, z, yaw = 0, o = {}) { const m = model('world/' + name, 'prop', !!o.own), y = o.y ?? this.y(x, z); m.root.position.set(x, y, z); m.root.rotation.y = yaw; if (o.s) m.root.scale.setScalar(o.s); this.root.add(m.root); if (o.solid !== false) this.wall(name, x, z, yaw, o.s || 1, y); return m }
@@ -124,7 +125,7 @@ export class World {
   /** is p in the arena, and not just on the other side of its wall? */
   within(b, p) { if (!b.area) return true; const i = Math.round(p[0]), j = Math.round(p[2]), has = (u, w) => b.area.has((i + u) * 4096 + j + w); return has(0, 0) || [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].some(([u, w]) => has(u, w) && this.solid.ray([p[0], p[1] + .9, p[2]], [i + u, p[1] + .9, j + w], 0) >= 1) }
   step(dt, me) {
-    this.me = me; for (const f of this.anim) f(dt); if (this.meU) this.meU.value.set(...me.p); const cp = this.E.cam.position; if (this.grassL) for (const g of this.grassL) g.q.visible = Math.hypot(g.x - cp.x, g.z - cp.z) < 46; for (const b of this.bosses) if (b.f) { const u = b.f.material.uniforms.uO; u.value += ((b.down ? 0 : 1) - u.value) * Math.min(1, dt * 1.5); b.f.visible = u.value > .02; if (b.f2) { b.f2.material.uniforms.uO.value = u.value; b.f2.visible = b.f.visible } } this.L.step?.(this, dt, me)
+    this.me = me; for (const f of this.anim) f(dt); if (this.meU) this.meU.value.set(...me.p); const cp = this.E.cam.position; if (this.sea) { this.sea.position.x = cp.x; this.sea.position.z = cp.z } if (this.grassL) for (const g of this.grassL) g.q.visible = Math.hypot(g.x - cp.x, g.z - cp.z) < 46; for (const b of this.bosses) if (b.f) { const u = b.f.material.uniforms.uO; u.value += ((b.down ? 0 : 1) - u.value) * Math.min(1, dt * 1.5); b.f.visible = u.value > .02; if (b.f2) { b.f2.material.uniforms.uO.value = u.value; b.f2.visible = b.f.visible } } this.L.step?.(this, dt, me)
   }
   dispose() { this.root.removeFromParent(); this.root.traverse(m => { if (m.isInstancedMesh) m.dispose(); m.geometry?.dispose(); m.skeleton?.dispose() }); for (const l of this.lamps) this.E.lamps.delete(l); this.fm?.removeFromParent(); this.fm?.geometry.dispose(); this.fm?.material.dispose(); this.hmap?.dispose(); this.fx.air(null) }
 }

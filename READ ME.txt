@@ -121,6 +121,11 @@ A gamepad works too. Keys, sound and picture quality are in Settings.
 Journeys are kept in the browser you played in, not in this folder, so use the
 same browser each time.
 
+PICTURE QUALITY. Medium and High show shafts of light in the mist, reflections
+in puddles and water, raised stones underfoot, polished steel, and small shadows
+where things touch. High also gives damp stone a wet shine. Low leaves all of
+that out and is the one to pick on a slow computer.
+
 If a laptop feels slow, plug it in. On battery saver, Edge holds games to
 30 frames a second.
 
